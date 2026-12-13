@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// Maps a tab to its view.
+struct TabContentView: View {
+    let model: NotchViewModel
+    let environment: AppEnvironment
+    let onSettings: () -> Void
+
+    var body: some View {
+        Group {
+            switch model.selectedTab {
+            case .clipboard:
+                ClipboardTabView(service: environment.clipboard)
+            case .tray:
+                TrayTabView(store: environment.tray)
+            case .timer:
+                TimerTabView(service: environment.pomodoro)
+            case .island:
+                IslandTabView(environment: environment)
+            case .calendar:
+                CalendarTabView(service: environment.calendar)
+            case .tools:
+                ToolsTabView(
+                    model: model,
+                    clipboard: environment.clipboard,
+                    keepAwake: environment.keepAwake,
+                    notes: environment.quickNotes,
+                    drafts: environment.toolDrafts,
+                    onSettings: onSettings
+                )
+            }
+        }
+        .padding(.horizontal, NotchMetrics.contentPadding)
+        .padding(.top, 6)
+        .padding(.bottom, 12)
+    }
+}

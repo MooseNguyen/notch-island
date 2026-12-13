@@ -1,0 +1,103 @@
+import AppKit
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var settings: AppSettings
+    @State private var newZone = ""
+    @State private var zoneError: String?
+
+    var body: some View {
+        Form {
+            Section("General") {
+                Toggle("Open when the pointer hovers the notch", isOn: $settings.openOnHover)
+                Toggle("Show the face under the notch", isOn: $settings.eyesEnabled)
+                Toggle("Animate copies and screenshots", isOn: $settings.captureAnimationsEnabled)
+                Toggle("Show volume and brightness on the notch", isOn: $settings.hudEnabled)
+                Toggle("Add new screenshots to the Tray", isOn: $settings.screenshotsToTray)
+                LabeledContent("Toggle the notch", value: "⌃⌥N")
+            }
+
+            Section("Tabs") {
+                ForEach(DockTab.allCases) { tab in
+                    Toggle(isOn: Binding(
+                        get: { settings.enabledTabs.contains(tab) },
+                        set: { _ in settings.enabledTabs = DockTab.toggling(tab, in: settings.enabledTabs) }
+                    )) {
+                        Label(tab.title, systemImage: tab.symbol)
+                    }
+                    .disabled(settings.enabledTabs == [tab])
+                }
+            }
+
+            Section("Timer") {
+                Stepper("Focus: \(settings.focusMinutes) min", value: $settings.focusMinutes, in: 5...90, step: 5)
+                Stepper("Break: \(settings.breakMinutes) min", value: $settings.breakMinutes, in: 1...30)
+            }
+
+            Section("World Clock") {
+                ForEach(settings.worldClocks, id: \.self) { zone in
+                    HStack {
+                        Text(WorldClock.cityName(zone))
+                        Text(zone).foregroundStyle(.secondary)
+                        Spacer()
+                        Button {
+                            settings.worldClocks.removeAll { $0 == zone }
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Remove \(WorldClock.cityName(zone))")
+                    }
+                }
+                HStack {
+                    TextField("Time zone, e.g. Asia/Tokyo", text: $newZone)
+                        .onSubmit(addZone)
+                    Button("Add", action: addZone)
+                        .disabled(newZone.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let zoneError {
+                    Text(zoneError).font(.caption).foregroundStyle(.red)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 440, height: 560)
+    }
+
+    private func addZone() {
+        let identifier = newZone.trimmingCharacters(in: .whitespaces)
+        guard let zone = TimeZone(identifier: identifier) else {
+            zoneError = "Unknown time zone. Use a name like Europe/Paris."
+            return
+        }
+        if !settings.worldClocks.contains(zone.identifier) {
+            settings.worldClocks.append(zone.identifier)
+        }
+        newZone = ""
+        zoneError = nil
+    }
+}
+
+/// Hosts the settings form in a regular window.
+final class SettingsWindowController {
+    private var window: NSWindow?
+    private let settings: AppSettings
+
+    init(settings: AppSettings) {
+        self.settings = settings
+    }
+
+    func show() {
+        if window == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings)))
+            window.title = "NotchIsland Settings"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            self.window = window
+        }
+        // Accessory apps must activate explicitly for their window to come forward.
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}

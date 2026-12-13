@@ -1,0 +1,2 @@
+import NotchIslandKit
+runNotchIslandApp()

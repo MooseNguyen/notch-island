@@ -1,0 +1,282 @@
+import SwiftUI
+
+/// Two rows of widget cards.
+struct IslandTabView: View {
+    let environment: AppEnvironment
+
+    var body: some View {
+        VStack(spacing: IslandWidgetKind.spacing) {
+            ForEach(IslandWidgetKind.rows, id: \.self) { row in
+                HStack(spacing: IslandWidgetKind.spacing) {
+                    ForEach(row) { kind in
+                        card(for: kind)
+                            .frame(width: kind.cardWidth, height: IslandWidgetKind.cardHeight)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private func card(for kind: IslandWidgetKind) -> some View {
+        switch kind {
+        case .battery: MacCard(power: environment.power)
+        case .worldClock: WorldClockCard(settings: environment.settings)
+        case .today:
+            TodayCard(
+                pomodoro: environment.pomodoro,
+                clipboard: environment.clipboard,
+                tray: environment.tray,
+                calendar: environment.calendar
+            )
+        case .audioOutput: OutputCard(audio: environment.audioOutput)
+        case .system: SystemCard(stats: environment.systemStats)
+        case .nextMeeting: NextMeetingCard(calendar: environment.calendar)
+        }
+    }
+}
+
+private struct MacCard: View {
+    @ObservedObject var power: PowerService
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    CardTitle(text: "Mac", symbol: "laptopcomputer")
+                    Spacer()
+                    if let snapshot = power.snapshot {
+                        Text("\(snapshot.percent)%")
+                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(tint(snapshot))
+                    }
+                }
+                if let snapshot = power.snapshot {
+                    Meter(value: Double(snapshot.percent) / 100, tint: tint(snapshot))
+                    Text(detail(snapshot))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(2)
+                } else {
+                    Text("No battery").font(.system(size: 11)).foregroundStyle(Theme.secondaryText)
+                }
+            }
+        }
+    }
+
+    private func tint(_ snapshot: PowerSnapshot) -> Color {
+        snapshot.percent <= 20 && !snapshot.onAC ? .red : .green
+    }
+
+    private func detail(_ snapshot: PowerSnapshot) -> String {
+        let source = snapshot.isCharging ? "Charging" : snapshot.onAC ? "Power Adapter" : "On Battery"
+        guard let health = snapshot.healthPercent else { return source }
+        return "\(source) · Health \(health)%"
+    }
+}
+
+private struct WorldClockCard: View {
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        Card {
+            TimelineView(.everyMinute) { context in
+                let local = TimeZone.current
+                HStack(spacing: 8) {
+                    column(
+                        city: WorldClock.cityName(local.identifier),
+                        time: context.date,
+                        zone: local,
+                        day: "Today",
+                        detail: "Local time",
+                        detailColor: Theme.secondaryText
+                    )
+                    if let remote = WorldClock.zones(from: settings.worldClocks).first(where: { $0 != local }) {
+                        Divider().overlay(Color.white.opacity(0.2))
+                        column(
+                            city: WorldClock.cityName(remote.identifier),
+                            time: context.date,
+                            zone: remote,
+                            day: WorldClock.dayLabel(in: remote, relativeTo: local, at: context.date),
+                            detail: WorldClock.offsetLabel(remote, relativeTo: local, at: context.date),
+                            detailColor: Theme.accent
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private func column(city: String, time: Date, zone: TimeZone, day: String, detail: String, detailColor: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(city).font(.system(size: 11, weight: .bold)).lineLimit(1)
+            Spacer(minLength: 0)
+            Text(time.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)))
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+            Text(day).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.secondaryText)
+            Text(detail).font(.system(size: 10, weight: .semibold)).foregroundStyle(detailColor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct TodayCard: View {
+    @ObservedObject var pomodoro: PomodoroService
+    @ObservedObject var clipboard: ClipboardService
+    @ObservedObject var tray: TrayStore
+    @ObservedObject var calendar: CalendarService
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("TODAY")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Theme.secondaryText)
+                row("Focus", symbol: "timer", color: .orange, value: "\(pomodoro.state.completedFocusSessions)")
+                row("Copies", symbol: "doc.on.clipboard.fill", color: .green,
+                    value: "\(TodaySummary.copies(in: clipboard.items, now: Date()))")
+                row("Tray", symbol: "tray.fill", color: .cyan, value: "\(tray.items.count)")
+                row("Events", symbol: "calendar", color: .purple,
+                    value: calendar.auth == .granted ? "\(calendar.events.count)" : "–")
+            }
+        }
+    }
+
+    private func row(_ title: String, symbol: String, color: Color, value: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).foregroundStyle(color).frame(width: 16)
+            Text(title)
+            Spacer()
+            Text(value).monospacedDigit().fontWeight(.bold)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct OutputCard: View {
+    @ObservedObject var audio: AudioOutputService
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 6) {
+                CardTitle(text: "Output", symbol: "hifispeaker.fill")
+                if audio.devices.isEmpty {
+                    Text("No output devices").font(.system(size: 11)).foregroundStyle(Theme.secondaryText)
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(audio.devices) { device in
+                            deviceRow(device)
+                        }
+                    }
+                }
+                .scrollIndicators(.never)
+            }
+        }
+    }
+
+    private func deviceRow(_ device: AudioDevice) -> some View {
+        let selected = device.id == audio.currentID
+        return Button {
+            audio.select(device)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "laptopcomputer")
+                    .foregroundStyle(selected ? .green : Theme.secondaryText)
+                Text(device.name).lineLimit(1)
+                Spacer(minLength: 0)
+                if selected {
+                    Image(systemName: "checkmark").foregroundStyle(.green)
+                }
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .background(Capsule().fill(selected ? Color.green.opacity(0.22) : Color.clear))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct SystemCard: View {
+    @ObservedObject var stats: SystemStats
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 4) {
+                CardTitle(text: "System", symbol: "cpu")
+                meter("CPU", value: Double(stats.cpuPercent) / 100, tint: .cyan)
+                meter("RAM", value: stats.memoryFraction, tint: .yellow)
+                HStack(spacing: 6) {
+                    Circle().fill(color(for: stats.thermal)).frame(width: 8, height: 8)
+                    Text(stats.thermal.label).font(.system(size: 10, weight: .semibold))
+                    Spacer()
+                    Text("Thermal").font(.system(size: 10)).foregroundStyle(Theme.secondaryText)
+                }
+            }
+        }
+        .onAppear(perform: stats.beginWatching)
+        .onDisappear(perform: stats.endWatching)
+    }
+
+    private func meter(_ title: String, value: Double, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text("\(Int((value * 100).rounded()))%").monospacedDigit()
+            }
+            .font(.system(size: 10, weight: .semibold))
+            Meter(value: value, tint: tint)
+        }
+    }
+
+    private func color(for level: ThermalLevel) -> Color {
+        switch level.state {
+        case .nominal: return .green
+        case .fair: return .yellow
+        case .serious: return .orange
+        default: return .red
+        }
+    }
+}
+
+private struct NextMeetingCard: View {
+    @ObservedObject var calendar: CalendarService
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 4) {
+                CardTitle(text: "Next meeting", symbol: "video.fill")
+                Spacer(minLength: 0)
+                if calendar.auth != .granted {
+                    Text("Allow calendar access in the Calendar tab.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.secondaryText)
+                } else if let meeting = calendar.nextMeeting {
+                    Text(CalendarAgenda.countdown(to: meeting.start, now: calendar.now))
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text(meeting.title).font(.system(size: 11, weight: .bold)).lineLimit(1)
+                    Text(meeting.start.formatted(date: .omitted, time: .shortened))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(Theme.secondaryText)
+                } else {
+                    Text("No more meetings today.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.secondaryText)
+                }
+            }
+        }
+        .onAppear(perform: calendar.refreshAuthorization)
+    }
+}

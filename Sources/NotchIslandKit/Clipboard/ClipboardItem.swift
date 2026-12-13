@@ -1,0 +1,112 @@
+import Foundation
+
+struct ClipboardItem: Identifiable, Codable, Equatable {
+    enum Content: Codable, Equatable {
+        case text(String)
+        /// File name of a PNG stored in the clipboard images directory.
+        case image(fileName: String)
+    }
+
+    var id = UUID()
+    var content: Content
+    var date: Date
+    var pinned = false
+    var sensitive = false
+
+    var preview: String {
+        switch content {
+        case .text(let text): return text
+        case .image: return "Image"
+        }
+    }
+
+    var text: String? {
+        if case .text(let text) = content { return text }
+        return nil
+    }
+}
+
+/// Ordered history with deduplication, a size cap and expiry of secrets.
+struct ClipboardHistory {
+    static let capacity = 40
+    static let sensitiveLifetime: TimeInterval = 60
+    static let maxTextBytes = 200_000
+    static let maxImageBytes = 8 * 1024 * 1024
+
+    private(set) var items: [ClipboardItem] = []
+
+    init(items: [ClipboardItem] = []) {
+        self.items = items
+    }
+
+    /// Stored image files that no surviving item points to (left over from a previous run).
+    static func orphanedImageFiles(onDisk fileNames: [String], referencedBy items: [ClipboardItem]) -> [String] {
+        let referenced = Set(items.compactMap { item -> String? in
+            if case .image(let fileName) = item.content { return fileName }
+            return nil
+        })
+        return fileNames.filter { !referenced.contains($0) }
+    }
+
+    /// Items matching `query` (case-insensitive). Secrets and images never match a search.
+    static func filter(_ items: [ClipboardItem], query: String) -> [ClipboardItem] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return items }
+        return items.filter { item in
+            guard !item.sensitive, let text = item.text else { return false }
+            return text.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    static func accepts(text: String) -> Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.utf8.count <= maxTextBytes
+    }
+
+    /// Adds `item` at the top. Copying the same text again moves it up, keeping its pin.
+    /// Returns the items that were dropped, so their stored files can be deleted.
+    @discardableResult
+    mutating func insert(_ item: ClipboardItem) -> [ClipboardItem] {
+        var item = item
+        if let text = item.text, let existing = items.firstIndex(where: { $0.text == text }) {
+            item.pinned = item.pinned || items[existing].pinned
+            item.id = items[existing].id
+            items.remove(at: existing)
+        }
+        items.insert(item, at: 0)
+        return trim()
+    }
+
+    private mutating func trim() -> [ClipboardItem] {
+        var dropped: [ClipboardItem] = []
+        while items.count > Self.capacity, let lastUnpinned = items.lastIndex(where: { !$0.pinned }) {
+            dropped.append(items.remove(at: lastUnpinned))
+        }
+        return dropped
+    }
+
+    @discardableResult
+    mutating func expire(now: Date) -> [ClipboardItem] {
+        let expired = items.filter { $0.sensitive && !$0.pinned && now.timeIntervalSince($0.date) > Self.sensitiveLifetime }
+        items.removeAll { item in expired.contains { $0.id == item.id } }
+        return expired
+    }
+
+    /// Removes every unpinned item and returns them, so their stored files can be deleted.
+    @discardableResult
+    mutating func clearUnpinned() -> [ClipboardItem] {
+        let removed = items.filter { !$0.pinned }
+        items.removeAll { !$0.pinned }
+        return removed
+    }
+
+    mutating func togglePin(id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].pinned.toggle()
+    }
+
+    @discardableResult
+    mutating func remove(id: UUID) -> ClipboardItem? {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return nil }
+        return items.remove(at: index)
+    }
+}

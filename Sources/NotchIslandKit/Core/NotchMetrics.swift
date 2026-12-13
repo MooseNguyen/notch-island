@@ -1,0 +1,65 @@
+import CoreGraphics
+
+/// Pure geometry for the notch panel. All values are in screen points.
+enum NotchMetrics {
+    static let fakeNotchWidth: CGFloat = 190
+    static let fakeNotchHeight: CGFloat = 32
+    static let screenMargin: CGFloat = 40
+    /// Strip under the notch that holds the eyes.
+    static let eyeBandHeight: CGFloat = 18
+    /// Gap between the eyes and the tab bar when open.
+    static let eyeSpacing: CGFloat = 8
+    /// Row of tab icons between the eyes and the tab content.
+    static let tabBarHeight: CGFloat = 30
+    /// Gap between the tab bar and the tab content.
+    static let tabBarSpacing: CGFloat = 12
+    /// Inset of tab content from the panel's sides.
+    static let contentPadding: CGFloat = 14
+    /// Largest content of any tab; the panel is sized for it once and never resizes.
+    static let maxContentSize = CGSize(width: 1100, height: 330)
+
+    /// Size of the hardware notch, or a fake one when the display has none.
+    /// The notch is the gap between the two auxiliary top areas macOS reports.
+    static func notchSize(screenFrame: CGRect, safeAreaTop: CGFloat, auxLeft: CGRect?, auxRight: CGRect?) -> CGSize {
+        guard safeAreaTop > 0, let left = auxLeft, let right = auxRight else {
+            return CGSize(width: fakeNotchWidth, height: fakeNotchHeight)
+        }
+        let width = right.minX - left.maxX
+        guard width > 0 else { return CGSize(width: fakeNotchWidth, height: safeAreaTop) }
+        return CGSize(width: width, height: safeAreaTop)
+    }
+
+    /// Frame of a panel of `contentSize`, centred horizontally and pinned to the top edge.
+    static func panelFrame(screenFrame: CGRect, contentSize: CGSize) -> CGRect {
+        CGRect(
+            x: screenFrame.midX - contentSize.width / 2,
+            y: screenFrame.maxY - contentSize.height,
+            width: contentSize.width,
+            height: contentSize.height
+        )
+    }
+
+    /// Size of a tab's content area (padding included), narrowed to fit small screens.
+    static func contentSize(for tab: DockTab, jsonExpanded: Bool, screenWidth: CGFloat) -> CGSize {
+        let size: CGSize
+        switch tab {
+        case .island: size = CGSize(width: 1100, height: 150)
+        case .clipboard: size = CGSize(width: 900, height: 170)
+        case .tray: size = CGSize(width: 900, height: 170)
+        case .timer: size = CGSize(width: 640, height: 140)
+        case .calendar: size = CGSize(width: 800, height: 230)
+        case .tools: size = jsonExpanded ? maxContentSize : CGSize(width: 860, height: 150)
+        }
+        return CGSize(width: min(size.width, screenWidth - screenMargin), height: size.height)
+    }
+
+    /// Height of the open notch: header level with the notch, eye band, a gap, tab bar, a gap, then content.
+    static func openHeight(notchHeight: CGFloat, contentHeight: CGFloat) -> CGFloat {
+        notchHeight + eyeBandHeight + eyeSpacing + tabBarHeight + tabBarSpacing + contentHeight
+    }
+
+    /// Height of the closed notch; the eye band hangs below it when the eyes are on.
+    static func closedHeight(notchHeight: CGFloat, eyesEnabled: Bool) -> CGFloat {
+        notchHeight + (eyesEnabled ? eyeBandHeight : 0)
+    }
+}

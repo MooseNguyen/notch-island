@@ -1,0 +1,72 @@
+// Foundation helpers live in their own file: importing Foundation next to Testing needs a
+// cross-import overlay that the Command Line Tools toolchain does not ship.
+import Foundation
+
+func makeTemporaryDirectory() -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+@discardableResult
+func makeFile(named name: String, in directory: URL) -> URL {
+    let url = directory.appendingPathComponent(name)
+    FileManager.default.createFile(atPath: url.path, contents: Data("x".utf8))
+    return url
+}
+
+func deleteFile(_ url: URL) {
+    try? FileManager.default.removeItem(at: url)
+}
+
+func date(_ seconds: Double) -> Date {
+    Date(timeIntervalSinceReferenceDate: seconds)
+}
+
+func zone(_ identifier: String) -> TimeZone {
+    TimeZone(identifier: identifier)!
+}
+
+/// A Gregorian calendar fixed to `identifier`, so day boundaries don't depend on the machine.
+func calendar(in identifier: String) -> Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone(identifier)
+    calendar.locale = Locale(identifier: "en_US_POSIX")
+    return calendar
+}
+
+func utc(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+    calendar(in: "UTC").date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+}
+
+let allThermalStates: [ProcessInfo.ThermalState] = [.nominal, .fair, .serious, .critical]
+
+/// Empty, throwaway defaults so settings tests never touch the real app's preferences.
+func freshDefaults() -> UserDefaults {
+    let name = "test-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.removePersistentDomain(forName: name)
+    return defaults
+}
+
+/// Marks a file the way macOS marks screenshots.
+func markAsScreenCapture(_ url: URL) {
+    let value = try! PropertyListSerialization.data(fromPropertyList: true, format: .binary, options: 0)
+    _ = value.withUnsafeBytes { buffer in
+        setxattr(url.path, "com.apple.metadata:kMDItemIsScreenCapture", buffer.baseAddress, buffer.count, 0, 0)
+    }
+}
+
+func homePath() -> String {
+    NSHomeDirectory()
+}
+
+func calendar(in identifier: String, firstWeekday: Int) -> Calendar {
+    var calendar = calendar(in: identifier)
+    calendar.firstWeekday = firstWeekday
+    return calendar
+}
+
+func dayNumber(_ date: Date?, in calendar: Calendar) -> Int? {
+    date.map { calendar.component(.day, from: $0) }
+}

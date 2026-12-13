@@ -1,0 +1,105 @@
+# NotchIsland
+
+A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" style dock.
+
+- **Closed:** a black pill around the notch. Its wings show the volume/brightness HUD or
+  a live activity (copy/screenshot, charger plugged, meeting soon, Pomodoro, download in
+  progress). Two eyes that follow the pointer sit in a small band under the notch.
+- **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
+  (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
+  centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
+  - Island (one row of cards): battery and battery health, world clock (local + one other city), today's
+    counts, audio output, CPU/RAM and thermal level, next meeting countdown.
+  - Clipboard: searchable history cards; recording can be paused.
+  - Tray: parked files with Quick Look previews; new screenshots are added automatically
+    (can be turned off in Settings).
+  - Timer: Pomodoro with Focus/Break and a session counter.
+  - Calendar: a month view (pick any day to see its events; dots mark days with events)
+    and the day's agenda, with reminders for today.
+  - Tools: colour picker, keep awake, quick notes, and a full-size JSON formatter.
+- Displays without a hardware notch get a 190 pt fake notch.
+
+## Requirements
+
+- macOS 14 or later, Apple silicon or Intel.
+- Swift 5.10+ toolchain. Command Line Tools are enough; Xcode is not required.
+- No third-party dependencies.
+
+## Build, test, run
+
+```bash
+scripts/test.sh                 # unit tests (Swift Testing)
+scripts/bundle.sh release       # builds build/NotchIsland.app
+open build/NotchIsland.app
+```
+
+`scripts/test.sh` passes the Swift Testing framework path explicitly, because with only
+Command Line Tools installed it is not on the default search path.
+
+Quit from the menu-bar capsule icon → **Quit NotchIsland**.
+
+## Permissions
+
+| Permission | Asked when | Used for |
+|---|---|---|
+| Calendars / Reminders | You press **Allow Access** in the Calendar tab | Today's agenda, meeting wing |
+| Downloads folder | First launch (download watcher) | Download-in-progress wing |
+
+No Accessibility or Screen Recording permission is needed: pointer tracking uses
+NSEvent global monitors and the hotkey uses Carbon `RegisterEventHotKey`.
+
+## Data on disk
+
+Everything lives in `~/Library/Application Support/NotchIsland/`:
+
+- `clipboard/pinned.json`, `clipboard/images/` — only **pinned** clipboard entries persist;
+  the rest of the history is in memory only.
+- `tray/tray.json` — file bookmarks for the Tray.
+- `QuickNotes.md` — quick notes, one bullet per note.
+
+Settings are in `UserDefaults` (`dev.notchisland.app`).
+
+## Layout
+
+```
+Sources/NotchIsland/main.swift        calls runNotchIslandApp()
+Sources/NotchIslandKit/
+  App/          launch, AppEnvironment (owns and wires all services)
+  Core/         panel, window controller, geometry, pointer/swipe logic, hotkey
+  UI/           notch shape, open/closed content, wings, shared components
+  LiveActivity/ activity model, priority resolver, publishing center
+  HUD/          volume (CoreAudio), brightness (private DisplayServices), HUD service
+  Eyes/         eye maths and view
+  Clipboard/    history, secret detection, transforms, service, tab
+  Tray/ Timer/ Calendar/ Island/ Tools/ Settings/
+Tests/NotchIslandKitTests/            pure-logic tests
+```
+
+## Design notes
+
+- **Pure logic is separate from side effects.** Geometry, hover/swipe decisions, the
+  activity resolver, clipboard classification, Pomodoro, agenda rules and formatters are
+  plain types with tests; services hold the system calls.
+- **One fixed-size transparent panel.** The panel never resizes; the notch shape animates
+  inside it. While closed it ignores mouse events so the menu bar underneath stays
+  clickable; pointer tracking runs through global event monitors.
+- **Cheap when idle.** Brightness is polled every 0.3 s (one private call); downloads use a
+  file-system event source and only poll while a partial file exists; CPU/memory sampling
+  runs only while the Island tab is visible; the eyes redraw only when the pointer moves
+  and once per blink.
+- **Secrets.** Pasteboard entries marked concealed/transient (password managers) are never
+  read. Text that looks like a token, key, JWT or card number is masked in the list and
+  deleted after 60 s unless pinned.
+
+## Known limitations
+
+- Brightness uses a private framework; if Apple removes the symbol the brightness HUD
+  turns itself off. The native macOS HUD still appears alongside ours.
+- Only the notched (or main) display gets a notch.
+- The meeting card has no "join" link yet; Outlook/ICS calendars are not supported.
+- The JSON formatter sorts object keys and goes through `JSONSerialization`, so numbers
+  beyond `Double` precision (very long IDs) lose digits.
+- Thermal state is a level (Normal/Fair/Serious/Critical), not a temperature: degrees need
+  private SMC access.
+- Clipboard search never matches entries masked as sensitive.
+- Not code-signed for distribution; build it locally.
