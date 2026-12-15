@@ -20,13 +20,22 @@ enum NotchMetrics {
 
     /// Size of the hardware notch, or a fake one when the display has none.
     /// The notch is the gap between the two auxiliary top areas macOS reports.
-    static func notchSize(screenFrame: CGRect, safeAreaTop: CGFloat, auxLeft: CGRect?, auxRight: CGRect?) -> CGSize {
+    /// - Parameter menuBarHeight: on displays without a notch the fake one is as tall as the
+    ///   menu bar, so it doesn't hang below it; 0 (hidden menu bar) uses `fakeNotchHeight`.
+    static func notchSize(screenFrame: CGRect, safeAreaTop: CGFloat, auxLeft: CGRect?, auxRight: CGRect?, menuBarHeight: CGFloat = 0) -> CGSize {
         guard safeAreaTop > 0, let left = auxLeft, let right = auxRight else {
-            return CGSize(width: fakeNotchWidth, height: fakeNotchHeight)
+            return CGSize(width: fakeNotchWidth, height: menuBarHeight > 0 ? menuBarHeight : fakeNotchHeight)
         }
         let width = right.minX - left.maxX
         guard width > 0 else { return CGSize(width: fakeNotchWidth, height: safeAreaTop) }
         return CGSize(width: width, height: safeAreaTop)
+    }
+
+    /// The display to put the notch on: the first with a hardware notch, else the primary
+    /// display (index 0, the one with the menu bar), never whichever happens to have focus.
+    static func targetScreenIndex(safeAreaTops: [CGFloat]) -> Int? {
+        guard !safeAreaTops.isEmpty else { return nil }
+        return safeAreaTops.firstIndex { $0 > 0 } ?? 0
     }
 
     /// Frame of a panel of `contentSize`, centred horizontally and pinned to the top edge.

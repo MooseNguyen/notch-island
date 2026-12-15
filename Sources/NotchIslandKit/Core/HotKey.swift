@@ -1,4 +1,5 @@
 import Carbon
+import os
 
 /// A system-wide hotkey registered through Carbon (works without Accessibility permission).
 final class HotKey {
@@ -18,8 +19,17 @@ final class HotKey {
         Self.nextID += 1
         let hotKeyID = EventHotKeyID(signature: OSType(0x4E_54_43_48), id: id) // "NTCH"
         let status = RegisterEventHotKey(UInt32(keyCode), UInt32(modifiers), hotKeyID, GetApplicationEventTarget(), 0, &ref)
-        guard status == noErr else { return nil }
+        guard status == noErr else {
+            Logger(subsystem: "dev.notchisland.app", category: "hotkey")
+                .error("Hotkey registration failed (status \(status, privacy: .public))")
+            return nil
+        }
         Self.handlers[id] = handler
+    }
+
+    /// Text for the toggle shortcut in Settings.
+    static func toggleLabel(available: Bool) -> String {
+        available ? "⌃⌥N" : "⌃⌥N (unavailable: used by another app)"
     }
 
     deinit {

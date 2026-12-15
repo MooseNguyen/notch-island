@@ -54,7 +54,8 @@ NSEvent global monitors and the hotkey uses Carbon `RegisterEventHotKey`.
 Everything lives in `~/Library/Application Support/NotchIsland/`:
 
 - `clipboard/pinned.json`, `clipboard/images/` — only **pinned** clipboard entries persist;
-  the rest of the history is in memory only.
+  the rest of the history is in memory only. Entries masked as sensitive are never written
+  to disk, even when pinned: a pinned secret lasts until you quit.
 - `tray/tray.json` — file bookmarks for the Tray.
 - `QuickNotes.md` — quick notes, one bullet per note.
 
@@ -97,7 +98,10 @@ Tests/NotchIslandKitTests/            pure-logic tests
 
 - Brightness uses a private framework; if Apple removes the symbol the brightness HUD
   turns itself off. The native macOS HUD still appears alongside ours.
-- Only the notched (or main) display gets a notch.
+- Only one display gets a notch: the one with a hardware notch, else the primary display
+  (the one with the menu bar). On displays without a notch it is as tall as the menu bar.
+- If another app already uses ⌃⌥N, Settings says so; the notch still opens by hover, click
+  and swipe.
 - Outlook/ICS calendars are not supported.
 - The Join button only appears for https links to Zoom, Google Meet, Microsoft Teams or
   Webex (taken from the event's URL, location or notes). Other links are ignored on purpose:

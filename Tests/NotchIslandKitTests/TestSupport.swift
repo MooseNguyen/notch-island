@@ -1,5 +1,6 @@
 // Foundation helpers live in their own file: importing Foundation next to Testing needs a
 // cross-import overlay that the Command Line Tools toolchain does not ship.
+import AppKit
 import Foundation
 
 func makeTemporaryDirectory() -> URL {
@@ -77,4 +78,23 @@ func url(_ string: String) -> URL {
 
 func optionalURL(_ string: String) -> URL? {
     URL(string: string)
+}
+
+/// TIFF data of a solid square image, as a copied picture would arrive on the pasteboard.
+func tiffImage(side: Int) -> Data {
+    let image = NSImage(size: NSSize(width: side, height: side))
+    image.lockFocus()
+    NSColor.red.setFill()
+    NSRect(x: 0, y: 0, width: side, height: side).fill()
+    image.unlockFocus()
+    return image.tiffRepresentation!
+}
+
+func isPNG(_ data: Data?) -> Bool {
+    guard let data else { return false }
+    return data.starts(with: [0x89, 0x50, 0x4E, 0x47])
+}
+
+func longText(_ count: Int) -> String {
+    String(repeating: "a", count: count)
 }

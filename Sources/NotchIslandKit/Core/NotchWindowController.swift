@@ -44,6 +44,7 @@ final class NotchWindowController {
         hotKey = HotKey(keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey) { [weak self] in
             self?.toggle()
         }
+        environment.hotKeyAvailable = hotKey != nil
 
         eyesObserver = environment.settings.$eyesEnabled.sink { [weak self] enabled in
             self?.model.eyesEnabled = enabled
@@ -58,9 +59,10 @@ final class NotchWindowController {
 
     // MARK: - Layout
 
-    /// Prefers the display with a hardware notch; falls back to the main display.
+    /// Prefers the display with a hardware notch; falls back to the primary display.
     private static func targetScreen() -> NSScreen? {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens.first
+        let screens = NSScreen.screens
+        return NotchMetrics.targetScreenIndex(safeAreaTops: screens.map(\.safeAreaInsets.top)).map { screens[$0] }
     }
 
     func layout() {
@@ -71,7 +73,8 @@ final class NotchWindowController {
             screenFrame: screen.frame,
             safeAreaTop: screen.safeAreaInsets.top,
             auxLeft: screen.auxiliaryTopLeftArea,
-            auxRight: screen.auxiliaryTopRightArea
+            auxRight: screen.auxiliaryTopRightArea,
+            menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY
         )
         let panelSize = CGSize(
             width: NotchMetrics.maxContentSize.width + 2 * (Self.earRadius + Self.shadowPadding),
@@ -140,12 +143,20 @@ final class NotchWindowController {
     }
 
     private func handleScroll(_ event: NSEvent, location: CGPoint) {
-        if event.phase == .began { swipe.reset() }
+        // Coasting after the fingers lift is not part of the gesture; it could switch tabs twice.
+        guard event.momentumPhase.isEmpty else { return }
         // Convert to finger direction regardless of the natural-scrolling setting.
         let sign: CGFloat = event.isDirectionInvertedFromDevice ? -1 : 1
-        guard let direction = swipe.feed(deltaX: -sign * event.scrollingDeltaX, deltaY: sign * event.scrollingDeltaY) else {
-            return
+        let dx = -sign * event.scrollingDeltaX, dy = sign * event.scrollingDeltaY
+        let found: SwipeAccumulator.Direction?
+        if event.phase.isEmpty {
+            // A mouse wheel: no gesture phases, so pauses separate gestures.
+            found = swipe.feedWheel(deltaX: dx, deltaY: dy, time: event.timestamp)
+        } else {
+            if event.phase == .began { swipe.reset() }
+            found = swipe.feed(deltaX: dx, deltaY: dy)
         }
+        guard let direction = found else { return }
         if !model.isOpen {
             if direction == .down { open() }
             return

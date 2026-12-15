@@ -102,34 +102,58 @@ final class ClipboardService: ObservableObject {
         // Paused: skip this copy for good, so resuming doesn't record it late.
         guard isRecording else { return }
         guard !ClipboardClassifier.shouldIgnore(types: pasteboard.types?.map(\.rawValue) ?? []) else { return }
-        guard let item = readItem() else { return }
+        switch readCopy() {
+        case .none:
+            break
+        case .item(let item):
+            record(item)
+        case .image(let data):
+            storeImage(data, copiedAt: Date())
+        }
+    }
+
+    private enum Copy {
+        case item(ClipboardItem)
+        /// Raw image data still to be encoded.
+        case image(Data)
+    }
+
+    private func readCopy() -> Copy? {
+        // Copied files show up as their name; skip them so the history stays about content.
+        if pasteboard.types?.contains(.fileURL) == true { return nil }
+        if let text = pasteboard.string(forType: .string) {
+            guard ClipboardHistory.accepts(text: text) else { return nil }
+            return .item(ClipboardItem(content: .text(text), date: Date(), sensitive: ClipboardClassifier.isSensitive(text)))
+        }
+        guard let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) else { return nil }
+        return .image(data)
+    }
+
+    /// Encodes and saves a copied image in the background, then adds it to the history.
+    private func storeImage(_ data: Data, copiedAt date: Date) {
+        let file = imagesDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        let log = log
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let png = ClipboardImage.encodePNG(data, maxBytes: ClipboardHistory.maxImageBytes) else { return }
+            do {
+                try png.write(to: file, options: .atomic)
+            } catch {
+                log.error("Could not store clipboard image: \(error.localizedDescription, privacy: .public)")
+                return
+            }
+            DispatchQueue.main.async {
+                self?.record(ClipboardItem(content: .image(fileName: file.lastPathComponent), date: date))
+            }
+        }
+    }
+
+    private func record(_ item: ClipboardItem) {
         deleteFiles(of: history.insert(item))
         commit()
         if settings.captureAnimationsEnabled {
             let kind: CaptureKind = item.text == nil ? .image : .text
             activities.post(.capture(kind), duration: kind.displaySeconds)
         }
-    }
-
-    private func readItem() -> ClipboardItem? {
-        // Copied files show up as their name; skip them so the history stays about content.
-        if pasteboard.types?.contains(.fileURL) == true { return nil }
-        if let text = pasteboard.string(forType: .string) {
-            guard ClipboardHistory.accepts(text: text) else { return nil }
-            return ClipboardItem(content: .text(text), date: Date(), sensitive: ClipboardClassifier.isSensitive(text))
-        }
-        guard let image = NSImage(pasteboard: pasteboard),
-              let tiff = image.tiffRepresentation,
-              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]),
-              png.count <= ClipboardHistory.maxImageBytes else { return nil }
-        let fileName = UUID().uuidString + ".png"
-        do {
-            try png.write(to: imagesDirectory.appendingPathComponent(fileName), options: .atomic)
-        } catch {
-            log.error("Could not store clipboard image: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
-        return ClipboardItem(content: .image(fileName: fileName), date: Date())
     }
 
     // MARK: - Persistence
@@ -139,9 +163,9 @@ final class ClipboardService: ObservableObject {
         savePinned()
     }
 
-    /// Only pinned entries survive a restart; the rest of the history stays in memory.
+    /// Only pinned, non-sensitive entries survive a restart; the rest stays in memory.
     private func savePinned() {
-        let pinned = history.items.filter(\.pinned)
+        let pinned = ClipboardHistory.persistable(history.items)
         do {
             let data = try JSONEncoder().encode(pinned)
             try data.write(to: pinnedFile, options: [.atomic, .completeFileProtection])
@@ -153,9 +177,12 @@ final class ClipboardService: ObservableObject {
     private func loadPinned() {
         guard let data = try? Data(contentsOf: pinnedFile) else { return }
         do {
-            let pinned = try JSONDecoder().decode([ClipboardItem].self, from: data)
+            let stored = try JSONDecoder().decode([ClipboardItem].self, from: data)
+            // Older versions saved pinned secrets too; drop them and rewrite the file.
+            let pinned = ClipboardHistory.persistable(stored)
             history = ClipboardHistory(items: pinned)
             items = history.items
+            if pinned.count != stored.count { savePinned() }
         } catch {
             log.error("Ignoring unreadable pinned clipboard file: \(error.localizedDescription, privacy: .public)")
         }

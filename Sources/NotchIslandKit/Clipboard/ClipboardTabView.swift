@@ -130,7 +130,7 @@ private struct ClipboardCard: View {
         .onHover { hovering = $0 }
         .contextMenu { menu }
         .help("Click to copy")
-        .accessibilityLabel(item.sensitive ? "Sensitive item" : item.preview)
+        .accessibilityLabel(item.accessibilityText)
         .accessibilityHint("Copies to the clipboard")
     }
 
@@ -157,18 +157,30 @@ private struct ClipboardCard: View {
     @ViewBuilder private var menu: some View {
         if let text = item.text, !item.sensitive {
             Menu("Convert and Copy") {
-                ForEach(TextTransform.allCases) { transform in
-                    Button(transform.title) {
-                        if let output = transform.apply(text) {
-                            service.copy(text: output)
-                            onTransformed()
-                        }
-                    }
-                    .disabled(transform.apply(text) == nil)
+                TransformMenuItems(text: text) { output in
+                    service.copy(text: output)
+                    onTransformed()
                 }
             }
         }
         Button(item.pinned ? "Unpin" : "Pin") { service.togglePin(item) }
         Button("Remove", role: .destructive) { service.remove(item) }
+    }
+}
+
+/// The "Convert and Copy" items. A separate view, so the transforms only run when the menu is
+/// built, not every time a clipboard card redraws.
+private struct TransformMenuItems: View {
+    let text: String
+    let onCopy: (String) -> Void
+
+    var body: some View {
+        ForEach(TextTransform.allCases) { transform in
+            let output = transform.apply(text)
+            Button(transform.title) {
+                if let output { onCopy(output) }
+            }
+            .disabled(output == nil)
+        }
     }
 }

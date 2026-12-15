@@ -38,6 +38,11 @@ struct SwipeAccumulator {
     private var dy: CGFloat = 0
     /// One direction per gesture: a long swipe changes one tab, not several.
     private var fired = false
+    /// Time of the last mouse-wheel event, to tell wheel bursts apart.
+    private var lastWheelTime: Double?
+
+    /// A mouse wheel has no gesture phases: a pause this long starts a new gesture.
+    static let wheelPause: Double = 0.3
 
     /// Feeds one scroll event. `deltaY` is negative when content moves down
     /// (fingers swipe down with natural scrolling). Returns a direction once the
@@ -56,6 +61,13 @@ struct SwipeAccumulator {
         }
         if direction != nil { fired = true }
         return direction
+    }
+
+    /// Feeds one event from a device without gesture phases (a mouse wheel), at `time` seconds.
+    mutating func feedWheel(deltaX: CGFloat, deltaY: CGFloat, time: Double) -> Direction? {
+        if let last = lastWheelTime, time - last > Self.wheelPause { reset() }
+        lastWheelTime = time
+        return feed(deltaX: deltaX, deltaY: deltaY)
     }
 
     /// Call when a new gesture begins.

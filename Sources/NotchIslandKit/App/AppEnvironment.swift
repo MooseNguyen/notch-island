@@ -15,7 +15,9 @@ final class AppEnvironment {
     let keepAwake = KeepAwake()
     let quickNotes = QuickNoteStore()
     let toolDrafts = ToolDrafts()
-    private lazy var settingsWindow = SettingsWindowController(settings: settings)
+    /// False when another app already owns the toggle shortcut.
+    var hotKeyAvailable = true
+    private lazy var settingsWindow = SettingsWindowController(settings: settings, hotKeyAvailable: { [unowned self] in self.hotKeyAvailable })
     private let screenshots = ScreenshotWatcher()
     private let downloads: DownloadWatcher
 

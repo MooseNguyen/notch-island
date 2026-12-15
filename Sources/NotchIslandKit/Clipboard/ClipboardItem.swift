@@ -20,6 +20,16 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
         }
     }
 
+    /// VoiceOver text: secrets are never read out, and long text is cut short.
+    static let accessibilityLimit = 200
+
+    var accessibilityText: String {
+        if sensitive { return "Sensitive item" }
+        let preview = preview
+        guard preview.count > Self.accessibilityLimit else { return preview }
+        return preview.prefix(Self.accessibilityLimit) + "…"
+    }
+
     var text: String? {
         if case .text(let text) = content { return text }
         return nil
@@ -46,6 +56,11 @@ struct ClipboardHistory {
             return nil
         })
         return fileNames.filter { !referenced.contains($0) }
+    }
+
+    /// The items written to disk: pinned ones, never secrets. A pinned secret lasts until quit.
+    static func persistable(_ items: [ClipboardItem]) -> [ClipboardItem] {
+        items.filter { $0.pinned && !$0.sensitive }
     }
 
     /// Items matching `query` (case-insensitive). Secrets and images never match a search.

@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var launchAtLogin: LaunchAtLogin
+    let hotKeyAvailable: Bool
     @State private var newZone = ""
     @State private var zoneError: String?
 
@@ -30,7 +31,7 @@ struct SettingsView: View {
                 Toggle("Animate copies and screenshots", isOn: $settings.captureAnimationsEnabled)
                 Toggle("Show volume and brightness on the notch", isOn: $settings.hudEnabled)
                 Toggle("Add new screenshots to the Tray", isOn: $settings.screenshotsToTray)
-                LabeledContent("Toggle the notch", value: "⌃⌥N")
+                LabeledContent("Toggle the notch", value: HotKey.toggleLabel(available: hotKeyAvailable))
             }
 
             Section("Tabs") {
@@ -96,28 +97,44 @@ struct SettingsView: View {
 }
 
 /// Hosts the settings form in a regular window.
-final class SettingsWindowController {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private let settings: AppSettings
     private let launchAtLogin = LaunchAtLogin()
+    private let hotKeyAvailable: () -> Bool
+    /// The app in front before Settings opened; it gets the focus back on close.
+    private var previousApp: NSRunningApplication?
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, hotKeyAvailable: @escaping () -> Bool) {
         self.settings = settings
+        self.hotKeyAvailable = hotKeyAvailable
     }
 
     func show() {
         if window == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin)))
+            let window = NSWindow(contentViewController: NSHostingController(
+                rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin, hotKeyAvailable: hotKeyAvailable())
+            ))
             window.title = "NotchIsland Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             self.window = window
         }
         // The switch may have changed in System Settings since the window was last shown.
         launchAtLogin.refresh()
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        if frontmost?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+            previousApp = frontmost
+        }
         // Accessory apps must activate explicitly for their window to come forward.
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        previousApp?.activate()
+        previousApp = nil
     }
 }
