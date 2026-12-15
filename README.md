@@ -4,11 +4,15 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
 
 - **Closed:** a black pill around the notch. Its wings show the volume/brightness HUD or
   a live activity (copy/screenshot, charger plugged, meeting soon, Pomodoro, download in
-  progress). Two eyes that follow the pointer sit in a small band under the notch.
+  progress: a percentage for Safari, the size so far for other browsers). Two eyes that follow the pointer sit in a small band under the notch.
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
   centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
-  - Island (one row of cards): battery and battery health, world clock (local + one other city), today's
+  - Island (five small cards on top; a wide Dev card and two more below): battery and battery health with up to three connected
+    Bluetooth devices and their batteries (left/right/case for earbuds), a mirror (your
+    camera, flipped; it turns on only when you click Show Camera and off when you click it
+    or the notch closes), a Dev summary (the first four listening ports and the most
+    recently changed repository), world clock (local + one other city), today's
     counts, audio output, CPU/RAM and thermal level, next meeting countdown with a Join button for video calls.
   - Clipboard: searchable history cards; recording can be paused.
   - Tray: parked files with Quick Look previews; new screenshots are added automatically
@@ -22,6 +26,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     then sends SIGTERM to your own processes) and the git repositories in a folder
     (default `~/Dev`, set in Settings): branch, changed files, commits to push/pull, last
     commit, with Fetch, Terminal and Finder buttons. It only refreshes while the tab is open.
+- Every display gets its own notch (turn off "Show the notch on every display" in Settings
+  to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under
+  the pointer.
 - Displays without a hardware notch get a 190 pt fake notch.
 
 ## Requirements
@@ -49,6 +56,7 @@ Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 |---|---|---|
 | Calendars / Reminders | You press **Allow Access** in the Calendar tab | Today's agenda, meeting wing |
 | Downloads folder | First launch (download watcher) | Download-in-progress wing |
+| Camera | You press **Show Camera** on the Mirror card | Mirror card on the Island tab |
 
 No Accessibility or Screen Recording permission is needed: pointer tracking uses
 NSEvent global monitors and the hotkey uses Carbon `RegisterEventHotKey`.
@@ -102,8 +110,12 @@ Tests/NotchIslandKitTests/            pure-logic tests
 
 - Brightness uses a private framework; if Apple removes the symbol the brightness HUD
   turns itself off. The native macOS HUD still appears alongside ours.
-- Only one display gets a notch: the one with a hardware notch, else the primary display
-  (the one with the menu bar). On displays without a notch it is as tall as the menu bar.
+- On displays without a hardware notch the fake notch is as tall as the menu bar.
+- Bluetooth batteries come from `system_profiler` (no Bluetooth permission needed), read
+  once a minute while the Island tab is showing. Devices that don't report a battery show
+  their name only.
+- Download percentages need the expected size, which only Safari records (in the
+  `.download` bundle's Info.plist). Chrome, Arc, Edge and Firefox show the size so far.
 - If another app already uses ⌃⌥N, Settings says so; the notch still opens by hover, click
   and swipe.
 - Outlook/ICS calendars are not supported.

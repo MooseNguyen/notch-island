@@ -15,6 +15,7 @@ final class AppSettings: ObservableObject {
         static let timerSound = "timerSound"
         static let knownTabs = "knownTabs"
         static let devFolder = "devFolder"
+        static let showOnAllDisplays = "showOnAllDisplays"
     }
 
     private let defaults: UserDefaults
@@ -31,6 +32,8 @@ final class AppSettings: ObservableObject {
     @Published var timerSound: Bool { didSet { defaults.set(timerSound, forKey: Key.timerSound) } }
     /// The folder the Dev tab scans for git repositories.
     @Published var devFolder: String { didSet { defaults.set(devFolder, forKey: Key.devFolder) } }
+    /// A notch on every display, or only on the notched (else primary) one.
+    @Published var showOnAllDisplays: Bool { didSet { defaults.set(showOnAllDisplays, forKey: Key.showOnAllDisplays) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -53,6 +56,7 @@ final class AppSettings: ObservableObject {
         screenshotsToTray = defaults.object(forKey: Key.screenshotsToTray) as? Bool ?? true
         timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
         devFolder = defaults.string(forKey: Key.devFolder) ?? NSHomeDirectory() + "/Dev"
+        showOnAllDisplays = defaults.object(forKey: Key.showOnAllDisplays) as? Bool ?? true
     }
 
     static func clampedMinutes(_ value: Int?, fallback: Int) -> Int {

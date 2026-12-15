@@ -22,6 +22,22 @@ enum DownloadScan {
     }
 }
 
+/// Safari keeps an Info.plist inside each `.download` bundle with the bytes received and the
+/// expected total. Chromium browsers (`.crdownload`) and Firefox (`.part`) record no total.
+enum SafariDownload {
+    static func fraction(infoPlist data: Data) -> Double? {
+        guard let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let total = (info["DownloadEntryProgressTotalToLoad"] as? NSNumber)?.doubleValue, total > 0,
+              let soFar = (info["DownloadEntryProgressBytesSoFar"] as? NSNumber)?.doubleValue else { return nil }
+        return min(1, max(0, soFar / total))
+    }
+
+    static func fraction(of bundle: URL) -> Double? {
+        guard let data = try? Data(contentsOf: bundle.appendingPathComponent("Info.plist")) else { return nil }
+        return fraction(infoPlist: data)
+    }
+}
+
 /// Watches ~/Downloads for partial files and shows the newest one's size in the wings.
 /// Idle cost is a file-system event source; it only polls while a download is in flight.
 final class DownloadWatcher {
@@ -71,7 +87,9 @@ final class DownloadWatcher {
             shownExample = nil
             return
         }
-        let activity = LiveActivity.download(name: DownloadScan.displayName(newest.0), bytes: newest.1)
+        let url = directory.appendingPathComponent(newest.0)
+        let fraction = url.pathExtension.lowercased() == "download" ? SafariDownload.fraction(of: url) : nil
+        let activity = LiveActivity.download(name: DownloadScan.displayName(newest.0), bytes: newest.1, fraction: fraction)
         activities.post(activity)
         shownExample = activity
         startPolling()

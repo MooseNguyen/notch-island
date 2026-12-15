@@ -1,21 +1,19 @@
 import AppKit
-import Carbon
 import Combine
 import SwiftUI
 
-/// Owns the notch panel: positions it on the notched display, turns pointer
-/// events into open/close/tab actions, and keeps mouse pass-through in sync.
+/// Owns one display's notch panel: positions it on that display, turns pointer events into
+/// open/close/tab actions, and keeps mouse pass-through in sync. `NotchDisplayManager` keeps
+/// one per display.
 final class NotchWindowController {
-    private let model: NotchViewModel
+    private let model = NotchViewModel()
     private let environment: AppEnvironment
     private let panel: NotchPanel
     private var inputMonitor: InputMonitor?
-    private var hotKey: HotKey?
     private var pendingHover: DispatchWorkItem?
     private var swipe = SwipeAccumulator()
-    private var screenObserver: NSObjectProtocol?
     private var eyesObserver: AnyCancellable?
-    private var screen: NSScreen?
+    private(set) var screen: NSScreen
     /// Set once the pointer is over the open notch, so a hotkey/menu open isn't closed by a twitch.
     private var enteredSinceOpen = false
 
@@ -23,8 +21,8 @@ final class NotchWindowController {
     private static let shadowPadding: CGFloat = 24
     static let earRadius: CGFloat = 8
 
-    init(model: NotchViewModel, environment: AppEnvironment) {
-        self.model = model
+    init(screen: NSScreen, environment: AppEnvironment) {
+        self.screen = screen
         self.environment = environment
         panel = NotchPanel(contentRect: .zero)
         let root = NotchRootView(model: model, environment: environment, onSettings: { [weak self] in
@@ -41,33 +39,29 @@ final class NotchWindowController {
         inputMonitor = InputMonitor { [weak self] event in self?.handle(event) }
         inputMonitor?.start()
 
-        hotKey = HotKey(keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey) { [weak self] in
-            self?.toggle()
-        }
-        environment.hotKeyAvailable = hotKey != nil
-
         eyesObserver = environment.settings.$eyesEnabled.sink { [weak self] enabled in
             self?.model.eyesEnabled = enabled
         }
+    }
 
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            self?.layout()
-        }
+    /// The display was resized or moved: follow it.
+    func move(to screen: NSScreen) {
+        self.screen = screen
+        layout()
+    }
+
+    /// The display went away or no longer gets a notch.
+    func stop() {
+        close()
+        inputMonitor?.stop()
+        inputMonitor = nil
+        eyesObserver = nil
+        panel.orderOut(nil)
     }
 
     // MARK: - Layout
 
-    /// Prefers the display with a hardware notch; falls back to the primary display.
-    private static func targetScreen() -> NSScreen? {
-        let screens = NSScreen.screens
-        return NotchMetrics.targetScreenIndex(safeAreaTops: screens.map(\.safeAreaInsets.top)).map { screens[$0] }
-    }
-
     func layout() {
-        guard let screen = Self.targetScreen() else { return }
-        self.screen = screen
         model.screenFrame = screen.frame
         model.notchSize = NotchMetrics.notchSize(
             screenFrame: screen.frame,
@@ -86,7 +80,6 @@ final class NotchWindowController {
 
     /// The area, in screen coordinates, that counts as "on the notch".
     private func hotZone() -> CGRect {
-        guard let screen else { return .zero }
         let size = model.shapeSize(earRadius: Self.earRadius)
         // Grow upward by a point so the very top pixel row still counts.
         return NotchMetrics.panelFrame(screenFrame: screen.frame, contentSize: size)
@@ -167,7 +160,7 @@ final class NotchWindowController {
         case .up:
             // Only above the tab content, so scrolling a list never closes the notch.
             let chromeHeight = NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: 0)
-            if let screen, location.y >= screen.frame.maxY - chromeHeight { close() }
+            if location.y >= screen.frame.maxY - chromeHeight { close() }
         case .down:
             break
         }

@@ -38,6 +38,17 @@ enum NotchMetrics {
         return safeAreaTops.firstIndex { $0 > 0 } ?? 0
     }
 
+    /// The displays that get a notch: all of them, or just the one `targetScreenIndex` picks.
+    static func targetScreenIndices(safeAreaTops: [CGFloat], allDisplays: Bool) -> [Int] {
+        if allDisplays { return Array(safeAreaTops.indices) }
+        return targetScreenIndex(safeAreaTops: safeAreaTops).map { [$0] } ?? []
+    }
+
+    /// The display whose frame contains `point` (screen coordinates), for the hotkey.
+    static func screenIndex(containing point: CGPoint, frames: [CGRect]) -> Int? {
+        frames.firstIndex { $0.contains(point) }
+    }
+
     /// Frame of a panel of `contentSize`, centred horizontally and pinned to the top edge.
     static func panelFrame(screenFrame: CGRect, contentSize: CGSize) -> CGRect {
         CGRect(
@@ -52,7 +63,7 @@ enum NotchMetrics {
     static func contentSize(for tab: DockTab, jsonExpanded: Bool, screenWidth: CGFloat) -> CGSize {
         let size: CGSize
         switch tab {
-        case .island: size = CGSize(width: 1100, height: 150)
+        case .island: size = CGSize(width: 1000, height: 310)
         case .clipboard: size = CGSize(width: 900, height: 170)
         case .tray: size = CGSize(width: 900, height: 170)
         case .timer: size = CGSize(width: 640, height: 140)

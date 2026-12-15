@@ -27,6 +27,7 @@ struct SettingsView: View {
                     }
                 }
                 Toggle("Open when the pointer hovers the notch", isOn: $settings.openOnHover)
+                Toggle("Show the notch on every display", isOn: $settings.showOnAllDisplays)
                 Toggle("Show the face under the notch", isOn: $settings.eyesEnabled)
                 Toggle("Animate copies and screenshots", isOn: $settings.captureAnimationsEnabled)
                 Toggle("Show volume and brightness on the notch", isOn: $settings.hudEnabled)

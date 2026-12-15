@@ -3,6 +3,7 @@ import SwiftUI
 /// Two rows of widget cards.
 struct IslandTabView: View {
     let environment: AppEnvironment
+    let onOpenDev: () -> Void
 
     var body: some View {
         VStack(spacing: IslandWidgetKind.spacing) {
@@ -16,11 +17,13 @@ struct IslandTabView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .onAppear { environment.bluetooth.setVisible(true) }
+        .onDisappear { environment.bluetooth.setVisible(false) }
     }
 
     @ViewBuilder private func card(for kind: IslandWidgetKind) -> some View {
         switch kind {
-        case .battery: MacCard(power: environment.power)
+        case .battery: MacCard(power: environment.power, bluetooth: environment.bluetooth)
         case .worldClock: WorldClockCard(settings: environment.settings)
         case .today:
             TodayCard(
@@ -32,16 +35,19 @@ struct IslandTabView: View {
         case .audioOutput: OutputCard(audio: environment.audioOutput)
         case .system: SystemCard(stats: environment.systemStats)
         case .nextMeeting: NextMeetingCard(calendar: environment.calendar)
+        case .mirror: MirrorCard(camera: environment.camera)
+        case .dev: DevCard(service: environment.dev, onOpenDev: onOpenDev)
         }
     }
 }
 
 private struct MacCard: View {
     @ObservedObject var power: PowerService
+    @ObservedObject var bluetooth: BluetoothService
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     CardTitle(text: "Mac", symbol: "laptopcomputer")
                     Spacer()
@@ -61,8 +67,38 @@ private struct MacCard: View {
                 } else {
                     Text("No battery").font(.system(size: 11)).foregroundStyle(Theme.secondaryText)
                 }
+                if !bluetooth.devices.isEmpty {
+                    Divider().overlay(Color.white.opacity(0.15))
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(bluetooth.devices.prefix(BluetoothParser.maxShown)) { device in
+                            deviceRow(device)
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
             }
         }
+    }
+
+    private func deviceRow(_ device: BluetoothDevice) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: device.symbol)
+                .font(.system(size: 10))
+                .frame(width: 14)
+            Text(device.batterySummary ?? device.name)
+                .font(.system(size: 10, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(lowestPercent(device).map { $0 <= 20 } == true ? Color.red : Color.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .help(device.name)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(device.batterySummary.map { "\(device.name), \($0)" } ?? device.name)
+    }
+
+    private func lowestPercent(_ device: BluetoothDevice) -> Int? {
+        device.batteries.map(\.percent).min()
     }
 
     private func tint(_ snapshot: PowerSnapshot) -> Color {

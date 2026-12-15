@@ -2,18 +2,17 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let environment = AppEnvironment()
-    private let model = NotchViewModel()
-    private var windowController: NotchWindowController?
+    private var displays: NotchDisplayManager?
     private var statusItem: StatusItemController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installEditMenu()
         environment.startServices()
-        let controller = NotchWindowController(model: model, environment: environment)
-        controller.start()
-        windowController = controller
+        let displays = NotchDisplayManager(environment: environment)
+        displays.start()
+        self.displays = displays
         statusItem = StatusItemController(
-            onToggle: { [weak controller] in controller?.toggle() },
+            onToggle: { [weak displays] in displays?.toggle() },
             onSettings: { [environment] in environment.openSettings() }
         )
     }

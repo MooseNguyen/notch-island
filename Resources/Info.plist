@@ -22,6 +22,8 @@
 	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>NotchIsland shows today's events and upcoming meetings in the notch.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>The Mirror tab shows your camera so you can check yourself before a call. The camera is on only while that tab is open.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>NotchIsland adds new screenshots saved on the Desktop to the Tray and shows their previews.</string>
 	<key>NSDownloadsFolderUsageDescription</key>

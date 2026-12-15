@@ -16,6 +16,8 @@ final class AppEnvironment {
     let quickNotes = QuickNoteStore()
     let toolDrafts = ToolDrafts()
     let dev: DevService
+    let bluetooth = BluetoothService()
+    let camera = CameraService()
     /// False when another app already owns the toggle shortcut.
     var hotKeyAvailable = true
     private lazy var settingsWindow = SettingsWindowController(settings: settings, hotKeyAvailable: { [unowned self] in self.hotKeyAvailable })

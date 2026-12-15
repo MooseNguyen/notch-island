@@ -114,9 +114,9 @@ struct DevTabView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(repo.name).font(.system(size: 12, weight: .bold)).lineLimit(1)
-                    statusBadges(repo)
+                    RepoBadges(repo: repo)
                 }
-                Text(commitLine(repo))
+                Text(repo.commitLine)
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
@@ -138,7 +138,18 @@ struct DevTabView: View {
         .frame(minHeight: 30)
     }
 
-    @ViewBuilder private func statusBadges(_ repo: RepoSnapshot) -> some View {
+
+    private func abbreviated(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+    }
+}
+
+/// Branch, changed files and ahead/behind, shared by the Dev tab and the Island's Dev card.
+struct RepoBadges: View {
+    let repo: RepoSnapshot
+
+    var body: some View {
         if let status = repo.status {
             Text(status.branch ?? "detached")
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
@@ -162,15 +173,13 @@ struct DevTabView: View {
                 .foregroundStyle(Theme.secondaryText)
         }
     }
+}
 
-    private func commitLine(_ repo: RepoSnapshot) -> String {
-        guard let commit = repo.lastCommit else { return "No commits yet" }
+extension RepoSnapshot {
+    /// "Fix the login page · 4 days ago".
+    var commitLine: String {
+        guard let commit = lastCommit else { return "No commits yet" }
         let when = commit.date.formatted(.relative(presentation: .named))
         return "\(commit.subject) · \(when)"
-    }
-
-    private func abbreviated(_ path: String) -> String {
-        let home = NSHomeDirectory()
-        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
     }
 }

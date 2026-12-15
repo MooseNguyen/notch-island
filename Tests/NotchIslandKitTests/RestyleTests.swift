@@ -4,7 +4,7 @@ import Testing
 
 struct OpenLayoutTests {
     @Test func islandContentSize() {
-        #expect(NotchMetrics.contentSize(for: .island, jsonExpanded: false, screenWidth: 1512) == CGSize(width: 1100, height: 150))
+        #expect(NotchMetrics.contentSize(for: .island, jsonExpanded: false, screenWidth: 1512) == CGSize(width: 1000, height: 310))
     }
 
     @Test func contentNarrowerThanScreen() {
@@ -54,8 +54,28 @@ struct LockTests {
 }
 
 struct IslandRowsTests {
-    @Test func cardsSitInOneRow() {
-        #expect(IslandWidgetKind.rows.count == 1)
+    @Test func twoEqualRowsOfFour() {
+        #expect(IslandWidgetKind.rows == [
+            [.battery, .worldClock, .nextMeeting, .mirror, .today],
+            [.dev, .system, .audioOutput],
+        ])
+    }
+
+    @Test func rowsFillTheWidth() {
+        let available = NotchMetrics.contentSize(for: .island, jsonExpanded: false, screenWidth: 1512).width - 2 * NotchMetrics.contentPadding
+        for row in IslandWidgetKind.rows {
+            let width = row.map(\.cardWidth).reduce(0, +) + IslandWidgetKind.spacing * CGFloat(row.count - 1)
+            #expect(width == available)
+        }
+    }
+
+    @Test func devCardIsTwoCardsWide() {
+        #expect(IslandWidgetKind.dev.cardWidth == 2 * IslandWidgetKind.system.cardWidth + IslandWidgetKind.spacing)
+        #expect(IslandWidgetKind.system.cardWidth == IslandWidgetKind.audioOutput.cardWidth)
+    }
+
+    @Test func devCardShowsFourPorts() {
+        #expect(IslandWidgetKind.devCardPortLimit == 4)
     }
 
     @Test func everyCardAppearsOnce() {

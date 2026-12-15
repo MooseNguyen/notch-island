@@ -25,7 +25,8 @@ enum LiveActivity: Equatable {
     case power(charging: Bool, percent: Int)
     case meeting(title: String, startsIn: TimeInterval)
     case pomodoro(isFocus: Bool, remaining: TimeInterval)
-    case download(name: String, bytes: Int64)
+    /// `fraction` is known only for Safari downloads.
+    case download(name: String, bytes: Int64, fraction: Double? = nil)
 
     /// Lower wins.
     var priority: Int {

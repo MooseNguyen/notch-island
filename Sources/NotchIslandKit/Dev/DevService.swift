@@ -46,10 +46,17 @@ final class DevService: ObservableObject {
     var folderURL: URL { URL(fileURLWithPath: settings.devFolder, isDirectory: true) }
 
     /// Call when the tab appears or disappears.
+    private var viewers = ViewerCount()
+
     func setVisible(_ visible: Bool) {
-        timers.forEach { $0.invalidate() }
-        timers = []
-        guard visible else { return }
+        switch viewers.set(visible) {
+        case .unchanged: return
+        case .stopped:
+            timers.forEach { $0.invalidate() }
+            timers = []
+            return
+        case .started: break
+        }
         refreshPorts()
         refreshRepos()
         timers = [

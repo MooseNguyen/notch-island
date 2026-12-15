@@ -1,0 +1,115 @@
+import Foundation
+
+struct BatteryReading: Equatable {
+    /// "L", "R", "Case" for earbuds; nil for a device with one battery.
+    let label: String?
+    let percent: Int
+}
+
+struct BluetoothDevice: Equatable, Identifiable {
+    let name: String
+    /// system_profiler's minor type, e.g. "Headphones", "Mouse".
+    let kind: String?
+    let batteries: [BatteryReading]
+
+    var id: String { name }
+
+    var symbol: String {
+        switch kind?.lowercased() {
+        case "headphones", "headset": return "headphones"
+        case "mouse": return "computermouse"
+        case "keyboard": return "keyboard"
+        case "trackpad": return "hand.point.up.left"
+        case "speaker": return "hifispeaker"
+        case "gamepad", "gamecontroller": return "gamecontroller"
+        default: return "dot.radiowaves.left.and.right"
+        }
+    }
+
+    /// "L 100% · R 90% · Case 75%", "42%", or nil when the device reports no battery.
+    var batterySummary: String? {
+        guard !batteries.isEmpty else { return nil }
+        return batteries
+            .map { reading in (reading.label.map { $0 + " " } ?? "") + String(reading.percent) + "%" }
+            .joined(separator: " · ")
+    }
+}
+
+/// Reads `system_profiler SPBluetoothDataType -json`. That tool already knows each connected
+/// device's battery, and using it avoids asking for Bluetooth permission. Only names, kinds
+/// and battery levels are kept; addresses and serial numbers are ignored.
+enum BluetoothParser {
+    static let command = Command(executable: "/usr/sbin/system_profiler", arguments: ["SPBluetoothDataType", "-json"], timeout: 10)
+    /// Devices listed under the Mac battery.
+    static let maxShown = 3
+
+    private static let batteryKeys: [(key: String, label: String?)] = [
+        ("device_batteryLevelMain", nil),
+        ("device_batteryLevelLeft", "L"),
+        ("device_batteryLevelRight", "R"),
+        ("device_batteryLevelCase", "Case"),
+    ]
+
+    static func connectedDevices(json: Data) -> [BluetoothDevice] {
+        guard let root = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+              let controllers = root["SPBluetoothDataType"] as? [[String: Any]] else { return [] }
+        return controllers.flatMap { controller -> [BluetoothDevice] in
+            let entries = controller["device_connected"] as? [[String: Any]] ?? []
+            return entries.flatMap { entry in
+                entry.compactMap { name, value -> BluetoothDevice? in
+                    guard let info = value as? [String: Any] else { return nil }
+                    let batteries = batteryKeys.compactMap { key, label -> BatteryReading? in
+                        guard let text = info[key] as? String,
+                              let percent = Int(text.trimmingCharacters(in: CharacterSet(charactersIn: "% "))) else { return nil }
+                        return BatteryReading(label: label, percent: percent)
+                    }
+                    return BluetoothDevice(name: name, kind: info["device_minorType"] as? String, batteries: batteries)
+                }
+            }
+        }
+    }
+}
+
+/// Connected Bluetooth devices and their batteries for the Mac card. Reads only while the
+/// Island tab is visible, once a minute, off the main thread.
+final class BluetoothService: ObservableObject {
+    @Published private(set) var devices: [BluetoothDevice] = []
+
+    static let refreshInterval: TimeInterval = 60
+
+    private var timer: Timer?
+    private var inFlight = false
+
+    private var viewers = ViewerCount()
+
+    func setVisible(_ visible: Bool) {
+        switch viewers.set(visible) {
+        case .unchanged: return
+        case .stopped:
+            timer?.invalidate()
+            timer = nil
+            return
+        case .started: break
+        }
+        refresh()
+        timer = Timer.scheduledTimer(withTimeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = 5
+    }
+
+    deinit {
+        timer?.invalidate()
+    }
+
+    private func refresh() {
+        guard !inFlight else { return }
+        inFlight = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let output = CommandRunner.run(BluetoothParser.command) ?? ""
+            let devices = BluetoothParser.connectedDevices(json: Data(output.utf8))
+            DispatchQueue.main.async {
+                self?.inFlight = false
+                self?.devices = devices
+            }
+        }
+    }
+}

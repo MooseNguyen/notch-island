@@ -127,3 +127,19 @@ func environmentValue(_ key: String, in command: Command) -> String? {
 func unixDate(_ seconds: Double) -> Date {
     Date(timeIntervalSince1970: seconds)
 }
+
+/// The Info.plist Safari keeps inside a `.download` bundle.
+func safariDownloadInfo(soFar: Int64?, total: Int64?) -> Data {
+    var info: [String: Any] = ["DownloadEntryURL": "https://example.com/a.zip"]
+    if let soFar { info["DownloadEntryProgressBytesSoFar"] = soFar }
+    if let total { info["DownloadEntryProgressTotalToLoad"] = total }
+    return try! PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0)
+}
+
+func garbageData() -> Data {
+    Data("not a plist".utf8)
+}
+
+func utf8(_ text: String) -> Data {
+    Data(text.utf8)
+}

@@ -59,8 +59,8 @@ struct ActivityWings: View {
             Text(WingFormat.startsIn(startsIn)).monospacedDigit()
         case .pomodoro(_, let remaining):
             Text(WingFormat.clock(remaining)).monospacedDigit()
-        case .download(_, let bytes):
-            Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+        case .download(_, let bytes, let fraction):
+            Text(WingFormat.download(bytes: bytes, fraction: fraction))
                 .font(.system(size: 10, weight: .semibold))
                 .monospacedDigit()
         }
@@ -68,6 +68,12 @@ struct ActivityWings: View {
 }
 
 enum WingFormat {
+    /// "42%" when the total is known, else the size so far ("5 MB").
+    static func download(bytes: Int64, fraction: Double?) -> String {
+        if let fraction { return "\(Int(fraction * 100))%" }
+        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
     /// "12:05" for minutes and seconds.
     static func clock(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds.rounded(.up)))
