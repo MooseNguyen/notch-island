@@ -3,7 +3,7 @@ import SwiftUI
 /// Two rows of widget cards.
 struct IslandTabView: View {
     let environment: AppEnvironment
-    let onOpenDev: () -> Void
+    let onOpenTab: (DockTab) -> Void
 
     var body: some View {
         VStack(spacing: IslandWidgetKind.spacing) {
@@ -32,11 +32,11 @@ struct IslandTabView: View {
                 tray: environment.tray,
                 calendar: environment.calendar
             )
-        case .nowPlaying: NowPlayingCard(nowPlaying: environment.nowPlaying, audio: environment.audioOutput)
+        case .nowPlaying: NowPlayingCard(nowPlaying: environment.nowPlaying, audio: environment.audioOutput, onOpen: { onOpenTab(.music) })
         case .system: SystemCard(stats: environment.systemStats)
         case .nextMeeting: NextMeetingCard(calendar: environment.calendar)
         case .mirror: MirrorCard(camera: environment.camera)
-        case .dev: DevCard(service: environment.dev, onOpenDev: onOpenDev)
+        case .dev: DevCard(service: environment.dev, onOpenDev: { onOpenTab(.dev) })
         }
     }
 }

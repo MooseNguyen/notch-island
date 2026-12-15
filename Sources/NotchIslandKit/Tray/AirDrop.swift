@@ -9,6 +9,24 @@ enum DropZone: Equatable {
         guard width > 0 else { return .tray }
         return x < width / 2 ? .tray : .airDrop
     }
+
+    /// The Tray tab has its own AirDrop box, so there the whole notch keeps the files.
+    static func zone(x: CGFloat, width: CGFloat, tab: DockTab) -> DropZone {
+        tab == .tray ? .tray : zone(x: x, width: width)
+    }
+}
+
+enum AirDropBoxCaption {
+    static func text(names: [String], dragging: Bool, trayCount: Int) -> String {
+        if dragging {
+            switch names.count {
+            case 0: return "Release to send"
+            case 1: return names[0]
+            default: return String(names.count) + " files"
+            }
+        }
+        return trayCount == 0 ? "Drop files here" : "Drop files here, or click to send all"
+    }
 }
 
 enum AirDrop {

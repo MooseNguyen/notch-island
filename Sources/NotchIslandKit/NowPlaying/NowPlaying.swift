@@ -26,15 +26,78 @@ enum MusicPlayer: String, CaseIterable {
     }
 }
 
+/// MediaRemote command IDs (MRCommand).
+enum MediaCommand: Int, CaseIterable {
+    case play = 0
+    case pause = 1
+    case togglePlayPause = 2
+    case stop = 3
+    case nextTrack = 4
+    case previousTrack = 5
+    case seek = 24
+}
+
 struct NowPlayingTrack: Equatable {
-    let player: MusicPlayer
+    /// The app playing: Spotify, Music, a browser for YouTube…
+    let appBundleID: String
     let title: String
     let artist: String?
     let album: String?
     var isPlaying: Bool
+    var duration: TimeInterval?
+    /// Playback position at `elapsedAt`.
+    var elapsed: TimeInterval?
+    var elapsedAt: Date?
+    /// What the player accepts; nil when unknown (then every button is offered).
+    var supportedCommands: Set<MediaCommand>?
+
+    init(appBundleID: String, title: String, artist: String?, album: String?, isPlaying: Bool) {
+        self.appBundleID = appBundleID
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.isPlaying = isPlaying
+    }
+
+    init(player: MusicPlayer, title: String, artist: String?, album: String?, isPlaying: Bool) {
+        self.init(appBundleID: player.bundleID, title: title, artist: artist, album: album, isPlaying: isPlaying)
+    }
+
+    /// Spotify or Music, which the Apple Events fallback can drive.
+    var player: MusicPlayer? { MusicPlayer.allCases.first { $0.bundleID == appBundleID } }
 
     /// Changes when the song changes, not when it pauses.
-    var artworkKey: String { player.rawValue + "|" + title + "|" + (artist ?? "") }
+    var artworkKey: String { appBundleID + "|" + title + "|" + (artist ?? "") }
+
+    func supports(_ command: MediaCommand) -> Bool {
+        supportedCommands?.contains(command) ?? true
+    }
+
+    /// Where playback is now: it moves on from `elapsed` only while playing.
+    func position(at now: Date) -> TimeInterval? {
+        guard let elapsed else { return nil }
+        var position = elapsed
+        if isPlaying, let elapsedAt { position += max(0, now.timeIntervalSince(elapsedAt)) }
+        if let duration, duration > 0 { position = min(position, duration) }
+        return position
+    }
+}
+
+enum PlaybackTime {
+    /// "1:05", "1:02:05", or "--:--" when unknown.
+    static func label(_ seconds: TimeInterval?) -> String {
+        guard let seconds, seconds.isFinite, seconds >= 0 else { return "--:--" }
+        let total = Int(seconds)
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        let paddedSeconds = secs < 10 ? "0" + String(secs) : String(secs)
+        if hours > 0 {
+            let paddedMinutes = minutes < 10 ? "0" + String(minutes) : String(minutes)
+            return String(hours) + ":" + paddedMinutes + ":" + paddedSeconds
+        }
+        return String(minutes) + ":" + paddedSeconds
+    }
 }
 
 enum NowPlayingParser {
@@ -59,6 +122,56 @@ enum NowPlayingParser {
 }
 
 /// Which player's track to show when both Spotify and Music are open.
+/// One line from the adapter's `stream` output.
+enum MediaRemoteUpdate: Equatable {
+    case track(NowPlayingTrack, artwork: Data?)
+    /// Nothing is playing anywhere.
+    case nothing
+}
+
+enum MediaRemoteParser {
+    private static let timestampFormat: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    /// nil for lines that aren't now-playing data.
+    static func update(line: Data) -> MediaRemoteUpdate? {
+        guard let root = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              root["type"] as? String == "data",
+              let payload = root["payload"] as? [String: Any] else { return nil }
+        guard let title = NowPlayingParser.clean(payload["title"] as? String) else { return .nothing }
+        // Web players report a helper process (WebKit, Chrome Helper); show the browser.
+        let app = NowPlayingParser.clean(payload["parentApplicationBundleIdentifier"] as? String)
+            ?? NowPlayingParser.clean(payload["bundleIdentifier"] as? String)
+            ?? ""
+        var track = NowPlayingTrack(
+            appBundleID: app,
+            title: title,
+            artist: NowPlayingParser.clean(payload["artist"] as? String),
+            album: NowPlayingParser.clean(payload["album"] as? String),
+            isPlaying: payload["playing"] as? Bool ?? false
+        )
+        track.duration = (payload["duration"] as? NSNumber)?.doubleValue
+        track.elapsed = (payload["elapsedTime"] as? NSNumber)?.doubleValue
+        track.elapsedAt = (payload["timestamp"] as? String).flatMap(date(from:))
+        if let commands = payload["supportedCommands"] as? [[String: Any]] {
+            track.supportedCommands = Set(commands.compactMap { command in
+                guard command["enabled"] as? Bool ?? true, let id = command["id"] as? Int else { return nil }
+                return MediaCommand(rawValue: id)
+            })
+        }
+        let artwork = (payload["artworkData"] as? String).flatMap { Data(base64Encoded: $0) }
+        return .track(track, artwork: artwork)
+    }
+
+    private static func date(from text: String) -> Date? {
+        if let date = timestampFormat.date(from: text) { return date }
+        return ISO8601DateFormatter().date(from: text)
+    }
+}
+
 struct NowPlayingState {
     private(set) var track: NowPlayingTrack?
 

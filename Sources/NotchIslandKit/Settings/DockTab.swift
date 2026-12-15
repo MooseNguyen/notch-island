@@ -2,7 +2,7 @@ import Foundation
 
 /// A tab of the open notch dashboard.
 enum DockTab: String, CaseIterable, Codable, Identifiable {
-    case island, clipboard, tray, dev, timer, calendar, tools
+    case island, clipboard, tray, music, dev, timer, calendar, tools
 
     /// The tabs that existed before tabs were tracked as "known"; anything else is new to users
     /// who saved their tab list before it was added.
@@ -19,6 +19,7 @@ enum DockTab: String, CaseIterable, Codable, Identifiable {
         case .calendar: return "Calendar"
         case .tools: return "Tools"
         case .dev: return "Dev"
+        case .music: return "Music"
         }
     }
 
@@ -31,6 +32,7 @@ enum DockTab: String, CaseIterable, Codable, Identifiable {
         case .calendar: return "calendar"
         case .tools: return "wrench.and.screwdriver"
         case .dev: return "chevron.left.forwardslash.chevron.right"
+        case .music: return "music.note"
         }
     }
 

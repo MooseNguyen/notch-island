@@ -75,7 +75,7 @@ struct NewTabTests {
         let defaults = freshDefaults()
         defaults.set(["island", "timer"], forKey: "enabledTabs")
         let settings = AppSettings(defaults: defaults)
-        #expect(settings.enabledTabs == [.island, .dev, .timer])
+        #expect(settings.enabledTabs == [.island, .music, .dev, .timer])
         // Turned off later, it stays off.
         settings.enabledTabs = [.island, .timer]
         #expect(AppSettings(defaults: defaults).enabledTabs == [.island, .timer])
@@ -90,7 +90,7 @@ struct NewTabTests {
 
 struct DevLayoutTests {
     @Test func devComesAfterTrayBeforeTimer() {
-        #expect(DockTab.allCases == [.island, .clipboard, .tray, .dev, .timer, .calendar, .tools])
+        #expect(DockTab.allCases == [.island, .clipboard, .tray, .music, .dev, .timer, .calendar, .tools])
     }
 
     @Test func devTabIsWideAndTall() {

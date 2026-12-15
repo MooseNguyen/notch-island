@@ -8,6 +8,15 @@ struct TrayTabView: View {
     let airDrop: AirDropSender
 
     var body: some View {
+        HStack(spacing: 10) {
+            files
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            AirDropBox(airDrop: airDrop, trayFiles: store.items.map(\.url))
+                .frame(width: 150)
+        }
+    }
+
+    @ViewBuilder private var files: some View {
         if store.items.isEmpty {
             EmptyTabMessage(symbol: "tray.and.arrow.down", text: "Drop files on the notch to keep them here.\nDrag them out when you need them.")
         } else {
@@ -25,14 +34,6 @@ struct TrayTabView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.secondaryText)
                     Spacer()
-                    Button {
-                        airDrop.send(store.items.map(\.url))
-                    } label: {
-                        Label("AirDrop All", systemImage: "paperplane")
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12, weight: .bold))
-                    .help("Send every file in the tray with AirDrop")
                     Button("Clear All", action: store.clear)
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .bold))
@@ -40,6 +41,140 @@ struct TrayTabView: View {
                 }
             }
         }
+    }
+}
+
+/// Drop files here to AirDrop them without keeping them; click to AirDrop everything in the
+/// Tray. While files are dragged over it, it shows what is about to be sent.
+private struct AirDropBox: View {
+    let airDrop: AirDropSender
+    let trayFiles: [URL]
+    @State private var targeted = false
+    @State private var hovering = false
+    @State private var dragged: [URL] = []
+    @State private var previews: [NSImage] = []
+
+    private static let previewSize = CGSize(width: 56, height: 44)
+    private static let maxPreviews = 3
+
+    var body: some View {
+        Button {
+            if !trayFiles.isEmpty { airDrop.send(trayFiles) }
+        } label: {
+            VStack(spacing: 8) {
+                if targeted, !previews.isEmpty {
+                    stack
+                } else {
+                    Image(systemName: "paperplane.fill")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(targeted ? Color.cyan : Color.white)
+                }
+                Text("AirDrop")
+                    .font(.system(size: 13, weight: .bold))
+                Text(AirDropBoxCaption.text(names: dragged.map(\.lastPathComponent), dragging: targeted, trayCount: trayFiles.count))
+                    .font(.system(size: 10, weight: targeted ? .semibold : .regular))
+                    .foregroundStyle(targeted ? Color.white : Theme.secondaryText)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white.opacity(targeted ? 0.18 : hovering ? 0.12 : 0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(targeted ? Color.cyan : Color.white.opacity(0.3), style: StrokeStyle(lineWidth: 1.5, dash: [5]))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .onDrop(of: [.fileURL], delegate: AirDropBoxDropDelegate(
+            targeted: $targeted,
+            onEnter: preview,
+            onExit: clearPreview,
+            onDrop: { urls in airDrop.send(urls) }
+        ))
+        .animation(.easeOut(duration: 0.15), value: targeted)
+        .animation(.easeOut(duration: 0.15), value: previews.count)
+        .help(trayFiles.isEmpty ? "Drop files to send them with AirDrop" : "Click to send every file in the tray with AirDrop")
+        .accessibilityLabel("AirDrop")
+        .accessibilityHint(trayFiles.isEmpty ? "Drop files here to send them" : "Sends every file in the tray")
+    }
+
+    /// Up to three thumbnails, fanned out.
+    private var stack: some View {
+        ZStack {
+            ForEach(Array(previews.prefix(Self.maxPreviews).enumerated()), id: \.offset) { index, image in
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: Self.previewSize.width, height: Self.previewSize.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
+                    .rotationEffect(.degrees(Double(index - min(previews.count, Self.maxPreviews) / 2) * 8))
+                    .offset(x: CGFloat(index) * 6)
+            }
+        }
+        .frame(height: Self.previewSize.height + 8)
+        .transition(.scale.combined(with: .opacity))
+    }
+
+    private func preview(_ urls: [URL]) {
+        dragged = urls
+        previews = []
+        for url in urls.prefix(Self.maxPreviews) {
+            Task {
+                let image = await TrayPreview.thumbnail(for: url, size: Self.previewSize)
+                    ?? NSWorkspace.shared.icon(forFile: url.path)
+                if dragged.contains(url) { previews.append(image) }
+            }
+        }
+    }
+
+    private func clearPreview() {
+        dragged = []
+        previews = []
+    }
+}
+
+/// Reads the dragged files as soon as they enter the box, so it can show them.
+private struct AirDropBoxDropDelegate: DropDelegate {
+    @Binding var targeted: Bool
+    let onEnter: ([URL]) -> Void
+    let onExit: () -> Void
+    let onDrop: ([URL]) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: [.fileURL])
+    }
+
+    func dropEntered(info: DropInfo) {
+        targeted = true
+        FileDrop.loadURLs(from: info.itemProviders(for: [.fileURL])) { urls in
+            if targeted { onEnter(urls) }
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .copy)
+    }
+
+    func dropExited(info: DropInfo) {
+        targeted = false
+        onExit()
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        targeted = false
+        FileDrop.loadURLs(from: info.itemProviders(for: [.fileURL])) { urls in
+            onExit()
+            if !urls.isEmpty { onDrop(urls) }
+        }
+        return true
     }
 }
 
@@ -86,7 +221,7 @@ private struct TrayCard: View {
         .onHover { hovering = $0 }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
         .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
-        .task(id: item.path) { thumbnail = await Self.loadThumbnail(for: item.url) }
+        .task(id: item.path) { thumbnail = await TrayPreview.thumbnail(for: item.url, size: Self.previewSize) }
         .help("Drag out, or double-click to open")
         .accessibilityElement(children: .combine)
         .accessibilityLabel(item.name)
@@ -106,13 +241,15 @@ private struct TrayCard: View {
                 .padding(8)
         }
     }
+}
 
+enum TrayPreview {
     /// Quick Look preview of the file; images fall back to the picture itself, anything
     /// else to nil (the file icon is shown).
-    private static func loadThumbnail(for url: URL) async -> NSImage? {
+    static func thumbnail(for url: URL, size: CGSize) async -> NSImage? {
         let request = QLThumbnailGenerator.Request(
             fileAt: url,
-            size: previewSize,
+            size: size,
             scale: NSScreen.main?.backingScaleFactor ?? 2,
             representationTypes: .thumbnail
         )
@@ -121,9 +258,7 @@ private struct TrayCard: View {
         }
         return TrayPreview.isImage(path: url.path) ? NSImage(contentsOf: url) : nil
     }
-}
 
-enum TrayPreview {
     /// Image files (PNG screenshots, JPEG, HEIC…) show the picture rather than an icon.
     static func isImage(path: String) -> Bool {
         let ext = (path as NSString).pathExtension

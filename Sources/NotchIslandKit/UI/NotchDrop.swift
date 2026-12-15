@@ -6,6 +6,7 @@ struct NotchDropDelegate: DropDelegate {
     @Binding var targeted: Bool
     @Binding var zone: DropZone
     let width: CGFloat
+    let tab: DockTab
     let onDrop: ([NSItemProvider], DropZone) -> Void
 
     func validateDrop(info: DropInfo) -> Bool {
@@ -14,11 +15,11 @@ struct NotchDropDelegate: DropDelegate {
 
     func dropEntered(info: DropInfo) {
         targeted = true
-        zone = DropZone.zone(x: info.location.x, width: width)
+        zone = DropZone.zone(x: info.location.x, width: width, tab: tab)
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        zone = DropZone.zone(x: info.location.x, width: width)
+        zone = DropZone.zone(x: info.location.x, width: width, tab: tab)
         return DropProposal(operation: .copy)
     }
 
@@ -30,8 +31,29 @@ struct NotchDropDelegate: DropDelegate {
         targeted = false
         let providers = info.itemProviders(for: [.fileURL])
         guard !providers.isEmpty else { return false }
-        onDrop(providers, DropZone.zone(x: info.location.x, width: width))
+        onDrop(providers, DropZone.zone(x: info.location.x, width: width, tab: tab))
         return true
+    }
+}
+
+enum FileDrop {
+    /// Collects the file URLs of a drop and hands them over on the main thread.
+    static func loadURLs(from providers: [NSItemProvider], completion: @escaping ([URL]) -> Void) {
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var urls: [URL] = []
+        for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            group.enter()
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                if let url {
+                    lock.lock()
+                    urls.append(url)
+                    lock.unlock()
+                }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { completion(urls) }
     }
 }
 

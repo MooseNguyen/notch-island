@@ -47,35 +47,31 @@ struct OpenNotchContent: View {
         }
         .overlay {
             if dropTargeted {
-                DropZonesOverlay(highlighted: dropZone)
-                    .allowsHitTesting(false)
+                Group {
+                    if model.selectedTab == .tray {
+                        // The Tray tab shows its own AirDrop box.
+                        RoundedRectangle(cornerRadius: 22)
+                            .strokeBorder(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 2, dash: [6]))
+                            .padding(4)
+                    } else {
+                        DropZonesOverlay(highlighted: dropZone)
+                    }
+                }
+                .allowsHitTesting(false)
             }
         }
         .onDrop(of: [.fileURL], delegate: NotchDropDelegate(
             targeted: $dropTargeted,
             zone: $dropZone,
             width: dropWidth,
+            tab: model.selectedTab,
             onDrop: acceptDrop
         ))
     }
 
     /// The left half keeps the files in the Tray; the right half sends them with AirDrop.
     private func acceptDrop(_ providers: [NSItemProvider], zone: DropZone) {
-        let group = DispatchGroup()
-        var urls: [URL] = []
-        let lock = NSLock()
-        for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-            group.enter()
-            _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                if let url {
-                    lock.lock()
-                    urls.append(url)
-                    lock.unlock()
-                }
-                group.leave()
-            }
-        }
-        group.notify(queue: .main) {
+        FileDrop.loadURLs(from: providers) { urls in
             guard !urls.isEmpty else { return }
             switch zone {
             case .tray:

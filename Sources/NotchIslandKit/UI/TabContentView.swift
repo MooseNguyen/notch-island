@@ -16,9 +16,11 @@ struct TabContentView: View {
             case .timer:
                 TimerTabView(service: environment.pomodoro)
             case .island:
-                IslandTabView(environment: environment, onOpenDev: { model.select(.dev) })
+                IslandTabView(environment: environment, onOpenTab: model.select)
             case .calendar:
                 CalendarTabView(service: environment.calendar)
+            case .music:
+                MusicTabView(nowPlaying: environment.nowPlaying, audio: environment.audioOutput)
             case .dev:
                 DevTabView(service: environment.dev)
             case .tools:

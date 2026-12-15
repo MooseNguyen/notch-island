@@ -143,3 +143,48 @@ func garbageData() -> Data {
 func utf8(_ text: String) -> Data {
     Data(text.utf8)
 }
+
+/// A running `Resources/adapter-guard.pl` whose child prints its own PID, then waits.
+struct GuardRun {
+    let process: Process
+    let stdin: Pipe
+    let childPID: Int32
+
+    var childIsAlive: Bool { kill(childPID, 0) == 0 }
+
+    /// Waits up to `seconds` for the guard to exit; its exit status, or nil if it didn't.
+    func exitStatus(within seconds: Double) -> Int32? {
+        let deadline = Date().addingTimeInterval(seconds)
+        while process.isRunning, Date() < deadline { usleep(20_000) }
+        return process.isRunning ? nil : process.terminationStatus
+    }
+
+    func waitForChildToExit(within seconds: Double) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while childIsAlive, Date() < deadline { usleep(20_000) }
+        return !childIsAlive
+    }
+}
+
+/// Starts the guard around `/bin/sh -c "echo $$; <then>"`; nil if it can't.
+func startGuard(then childScript: String = "exec sleep 30") -> GuardRun? {
+    let guardScript = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Resources/adapter-guard.pl")
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+    process.arguments = MediaRemoteSource.guardedArguments(guard: guardScript.path, command: ["/bin/sh", "-c", "echo $$; " + childScript])
+    let stdin = Pipe()
+    let stdout = Pipe()
+    process.standardInput = stdin
+    process.standardOutput = stdout
+    guard (try? process.run()) != nil else { return nil }
+    var line = Data()
+    while true {
+        let byte = stdout.fileHandleForReading.readData(ofLength: 1)
+        if byte.isEmpty || byte == Data([0x0A]) { break }
+        line.append(byte)
+    }
+    guard let pid = Int32(String(decoding: line, as: UTF8.self)) else { return nil }
+    return GuardRun(process: process, stdin: stdin, childPID: pid)
+}

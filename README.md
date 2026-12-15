@@ -19,13 +19,18 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     camera, flipped; it turns on only when you click Show Camera and off when you click it
     or the notch closes), a Dev summary (the first four listening ports and the most
     recently changed repository), world clock (local + one other city), today's
-    counts, Now Playing for Spotify and Music (cover, play/pause/skip, and the sound output
-    as a menu), CPU/RAM and thermal level, next meeting countdown with a Join button for video calls.
+    counts, Now Playing (cover, play/pause/skip and the sound output as a menu; click the
+    song to open the Music tab), CPU/RAM and thermal level, next meeting countdown with a Join button for video calls.
   - Clipboard: searchable history cards; recording can be paused.
   - Tray: parked files with Quick Look previews; new screenshots are added automatically
-    (can be turned off in Settings). Send one file or all of them with AirDrop. While you
-    drag files over the open notch it splits in two: drop on the left to keep them in the
-    Tray, on the right to AirDrop them.
+    (can be turned off in Settings). An AirDrop box sits on the right: drag files over it to
+    see what will be sent, drop them to send them without keeping them, or click it to send everything in the Tray; each file
+    also has its own AirDrop button. On the other tabs, dragging files over the open notch
+    splits it in two: drop on the left to keep them in the Tray, on the right to AirDrop them.
+  - Music: what is playing in any app (Music, Spotify, YouTube in a browser, Podcasts…):
+    a large cover, the app, a timeline you can drag to jump (when the player allows it),
+    previous / play-pause / next / stop, and the sound output. Buttons a player doesn't
+    accept are dimmed.
   - Timer: Pomodoro with Focus/Break, Pause/Resume and a session counter. When a phase runs out the notch
     shows "Break time" / "Back to focus" and plays a sound (the sound can be turned off).
   - Calendar: a month view (pick any day to see its events; dots mark days with events)
@@ -57,6 +62,10 @@ open build/NotchIsland.app
 `scripts/test.sh` passes the Swift Testing framework path explicitly, because with only
 Command Line Tools installed it is not on the default search path.
 
+`scripts/bundle.sh` also compiles the vendored media adapter with clang into
+`Contents/Resources/MediaRemoteAdapter/`; `swift run` alone has no Music support beyond
+Spotify and Music.
+
 Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 
 ## Permissions
@@ -65,7 +74,7 @@ Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 |---|---|---|
 | Calendars / Reminders | You press **Allow Access** in the Calendar tab | Today's agenda, meeting wing |
 | Downloads folder | First launch (download watcher) | Download-in-progress wing |
-| Automation (Spotify, Music) | The first time you use the Now Playing card's buttons, or the card shows while a player is open | Play/pause/skip and cover art |
+| Automation (Spotify, Music) | Only if the media adapter is unavailable: the first time you use the play buttons, or the card or Music tab shows while a player is open | Play/pause/skip and cover art |
 | Camera | You press **Show Camera** on the Mirror card | Mirror card on the Island tab |
 
 No Accessibility or Screen Recording permission is needed: pointer tracking uses
@@ -128,12 +137,15 @@ Tests/NotchIslandKitTests/            pure-logic tests
   and once when it finishes charging; Bluetooth devices warn at the same level. Each warns
   once until the battery is 5 % above the level again. While alerts are on, Bluetooth
   batteries are read every 5 minutes in the background.
-- Now Playing knows the song from Spotify's and Music's own notifications, which need no
+- Now Playing for every app uses the vendored
+  [mediaremote-adapter](Vendor/mediaremote-adapter/VENDOR.md) (BSD 3-Clause): since macOS 15.4
+  only Apple-entitled processes may read the system's "now playing" information, so the
+  adapter runs inside `/usr/bin/perl`, which is. It relies on private APIs; if a macOS update
+  breaks it, the app falls back to Spotify and Music only, described next.
+- In that fallback, Now Playing knows the song from Spotify's and Music's own notifications, which need no
   permission. Buttons and covers use Apple Events, which macOS asks about once per player;
   they only go to a player that is already open, so the app never launches one. Spotify
   covers are downloaded from Spotify's image servers (`*.scdn.co`, https, at most 2 MB).
-  Players in a browser (YouTube, SoundCloud…) are not shown: macOS 15.4 closed the shared
-  "now playing" source to other apps.
 - The face can't react to other apps' notifications (Messages, Slack…): reading them would
   need Full Disk Access and an undocumented database.
 - Download percentages need the expected size, which only Safari records (in the

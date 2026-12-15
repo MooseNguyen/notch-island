@@ -27,3 +27,11 @@ struct AirDropTests {
         #expect(LiveActivityResolver.resolve([.download(name: "a", bytes: 1), sent]) == sent)
     }
 }
+
+struct TrayAirDropBoxTests {
+    @Test func theTrayTabHasItsOwnAirDropBoxSoTheNotchDoesNotSplit() {
+        #expect(DropZone.zone(x: 790, width: 800, tab: .tray) == .tray)
+        #expect(DropZone.zone(x: 790, width: 800, tab: .island) == .airDrop)
+        #expect(DropZone.zone(x: 100, width: 800, tab: .island) == .tray)
+    }
+}
