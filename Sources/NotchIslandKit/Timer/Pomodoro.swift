@@ -4,6 +4,18 @@ import Foundation
 struct Pomodoro {
     enum Phase: Hashable { case idle, focus, rest }
 
+    /// A phase that ran out on its own (not stopped or skipped).
+    enum Transition: Equatable {
+        case focusEnded, breakEnded
+
+        var message: String {
+            switch self {
+            case .focusEnded: return "Break time"
+            case .breakEnded: return "Back to focus"
+            }
+        }
+    }
+
     var focusMinutes: Int
     var breakMinutes: Int
     private(set) var phase: Phase = .idle
@@ -66,20 +78,21 @@ struct Pomodoro {
         return max(0, endsAt.timeIntervalSince(now))
     }
 
-    /// Advances the phase once its time is up. Returns true when the phase changed.
-    mutating func tick(now: Date) -> Bool {
-        guard let endsAt, now >= endsAt else { return false }
+    /// Advances the phase once its time is up and says which phase ended, or nil.
+    mutating func tick(now: Date) -> Transition? {
+        guard let endsAt, now >= endsAt else { return nil }
         switch phase {
         case .idle:
-            return false
+            return nil
         case .focus:
             completedFocusSessions += 1
             // The break is measured from when focus ended, even if this tick is late.
             beginRest(from: endsAt)
+            return .focusEnded
         case .rest:
             stop()
+            return .breakEnded
         }
-        return true
     }
 
     private mutating func beginRest(from start: Date) {

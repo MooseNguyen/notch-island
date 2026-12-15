@@ -3,12 +3,28 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
+    @ObservedObject var launchAtLogin: LaunchAtLogin
     @State private var newZone = ""
     @State private var zoneError: String?
 
     var body: some View {
         Form {
             Section("General") {
+                Toggle("Open at login", isOn: Binding(
+                    get: { launchAtLogin.isEnabled },
+                    set: { launchAtLogin.setEnabled($0) }
+                ))
+                if let problem = launchAtLogin.problem {
+                    HStack {
+                        Text(problem.message)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if problem == .needsApproval {
+                            Button("Open Login Items") { launchAtLogin.openSystemSettings() }
+                                .controlSize(.small)
+                        }
+                    }
+                }
                 Toggle("Open when the pointer hovers the notch", isOn: $settings.openOnHover)
                 Toggle("Show the face under the notch", isOn: $settings.eyesEnabled)
                 Toggle("Animate copies and screenshots", isOn: $settings.captureAnimationsEnabled)
@@ -32,6 +48,7 @@ struct SettingsView: View {
             Section("Timer") {
                 Stepper("Focus: \(settings.focusMinutes) min", value: $settings.focusMinutes, in: 5...90, step: 5)
                 Stepper("Break: \(settings.breakMinutes) min", value: $settings.breakMinutes, in: 1...30)
+                Toggle("Play a sound when a timer phase ends", isOn: $settings.timerSound)
             }
 
             Section("World Clock") {
@@ -82,6 +99,7 @@ struct SettingsView: View {
 final class SettingsWindowController {
     private var window: NSWindow?
     private let settings: AppSettings
+    private let launchAtLogin = LaunchAtLogin()
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -89,13 +107,15 @@ final class SettingsWindowController {
 
     func show() {
         if window == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings)))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin)))
             window.title = "NotchIsland Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
             self.window = window
         }
+        // The switch may have changed in System Settings since the window was last shown.
+        launchAtLogin.refresh()
         // Accessory apps must activate explicitly for their window to come forward.
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)

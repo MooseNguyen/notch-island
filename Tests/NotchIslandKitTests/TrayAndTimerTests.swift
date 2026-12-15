@@ -13,12 +13,12 @@ struct PomodoroTests {
         pomodoro.start(now: date(0))
         #expect(pomodoro.phase == .focus)
         #expect(pomodoro.remaining(now: date(60)) == 24 * 60)
-        #expect(pomodoro.tick(now: date(25 * 60 - 1)) == false)
-        #expect(pomodoro.tick(now: date(25 * 60)) == true)
+        #expect(pomodoro.tick(now: date(25 * 60 - 1)) == nil)
+        #expect(pomodoro.tick(now: date(25 * 60)) == .focusEnded)
         #expect(pomodoro.phase == .rest)
         #expect(pomodoro.completedFocusSessions == 1)
         #expect(pomodoro.remaining(now: date(25 * 60)) == 5 * 60)
-        #expect(pomodoro.tick(now: date(30 * 60)) == true)
+        #expect(pomodoro.tick(now: date(30 * 60)) == .breakEnded)
         #expect(pomodoro.phase == .idle)
     }
 
@@ -34,7 +34,7 @@ struct PomodoroTests {
         pomodoro.start(now: date(0))
         pomodoro.stop()
         #expect(pomodoro.phase == .idle)
-        #expect(pomodoro.tick(now: date(9999)) == false)
+        #expect(pomodoro.tick(now: date(9999)) == nil)
     }
 
     @Test func skipMovesToNextPhase() {

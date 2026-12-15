@@ -131,7 +131,14 @@ final class CalendarService: ObservableObject {
     private func fetchEvents(from start: Date, to end: Date) -> [EventSnapshot] {
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
         return store.events(matching: predicate)
-            .map { EventSnapshot(id: $0.eventIdentifier ?? UUID().uuidString, title: $0.title ?? "Untitled", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay) }
+            .map { EventSnapshot(
+                id: $0.eventIdentifier ?? UUID().uuidString,
+                title: $0.title ?? "Untitled",
+                start: $0.startDate,
+                end: $0.endDate,
+                isAllDay: $0.isAllDay,
+                joinURL: MeetingLink.find(url: $0.url, location: $0.location, notes: $0.notes)
+            ) }
             .sorted { $0.start < $1.start }
     }
 

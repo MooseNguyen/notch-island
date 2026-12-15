@@ -26,6 +26,10 @@ struct ActivityWings: View {
             Image(systemName: kind == .screenshot ? "camera.viewfinder" : kind == .image ? "photo" : "doc.on.doc")
                 .foregroundStyle(.cyan)
                 .symbolEffect(.bounce, value: activity)
+        case .timerAlert(let transition):
+            Image(systemName: transition == .focusEnded ? "cup.and.saucer.fill" : "brain.head.profile")
+                .foregroundStyle(transition == .focusEnded ? .green : .red)
+                .symbolEffect(.bounce, value: activity)
         case .power(let charging, _):
             Image(systemName: charging ? "bolt.fill" : "powerplug")
                 .foregroundStyle(charging ? .green : .white.opacity(0.7))
@@ -43,6 +47,12 @@ struct ActivityWings: View {
         switch activity {
         case .capture(let kind):
             Text(kind == .screenshot ? "Saved" : "Copied").foregroundStyle(.cyan)
+        case .timerAlert(let transition):
+            Text(transition.message)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(transition == .focusEnded ? .green : .red)
+                .lineLimit(1)
+                .fixedSize()
         case .power(_, let percent):
             Text("\(percent)%").monospacedDigit()
         case .meeting(_, let startsIn):

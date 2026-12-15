@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Colours shared by the dashboard.
@@ -45,6 +46,27 @@ struct EmptyTabMessage: View {
 }
 
 /// Rounded card used by tabs.
+/// Opens a meeting link. Only shown for links `MeetingLink` accepted.
+struct JoinButton: View {
+    let url: URL
+
+    var body: some View {
+        Button {
+            NSWorkspace.shared.open(url)
+        } label: {
+            Label("Join", systemImage: "video.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 8)
+                .frame(height: 20)
+                .background(Capsule().fill(Color.green))
+        }
+        .buttonStyle(.plain)
+        .help(url.host ?? "Join meeting")
+        .accessibilityLabel("Join meeting")
+    }
+}
+
 struct Card<Content: View>: View {
     @ViewBuilder let content: Content
 

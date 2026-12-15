@@ -267,9 +267,15 @@ private struct NextMeetingCard: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(meeting.title).font(.system(size: 11, weight: .bold)).lineLimit(1)
-                    Text(meeting.start.formatted(date: .omitted, time: .shortened))
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(Theme.secondaryText)
+                    HStack {
+                        Text(meeting.start.formatted(date: .omitted, time: .shortened))
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(Theme.secondaryText)
+                        Spacer(minLength: 4)
+                        if let joinURL = meeting.joinURL {
+                            JoinButton(url: joinURL)
+                        }
+                    }
                 } else {
                     Text("No more meetings today.")
                         .font(.system(size: 11))

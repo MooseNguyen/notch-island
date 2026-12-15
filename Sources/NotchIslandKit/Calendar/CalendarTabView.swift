@@ -72,9 +72,13 @@ struct CalendarTabView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.secondaryText)
             }
+            Spacer(minLength: 4)
+            if let joinURL = event.joinURL, !ended {
+                JoinButton(url: joinURL)
+            }
         }
         .opacity(ended ? 0.45 : 1)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 }
 

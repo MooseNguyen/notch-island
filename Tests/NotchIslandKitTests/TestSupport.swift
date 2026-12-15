@@ -70,3 +70,11 @@ func calendar(in identifier: String, firstWeekday: Int) -> Calendar {
 func dayNumber(_ date: Date?, in calendar: Calendar) -> Int? {
     date.map { calendar.component(.day, from: $0) }
 }
+
+func url(_ string: String) -> URL {
+    URL(string: string)!
+}
+
+func optionalURL(_ string: String) -> URL? {
+    URL(string: string)
+}

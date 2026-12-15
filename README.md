@@ -9,11 +9,12 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
   centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
   - Island (one row of cards): battery and battery health, world clock (local + one other city), today's
-    counts, audio output, CPU/RAM and thermal level, next meeting countdown.
+    counts, audio output, CPU/RAM and thermal level, next meeting countdown with a Join button for video calls.
   - Clipboard: searchable history cards; recording can be paused.
   - Tray: parked files with Quick Look previews; new screenshots are added automatically
     (can be turned off in Settings).
-  - Timer: Pomodoro with Focus/Break and a session counter.
+  - Timer: Pomodoro with Focus/Break and a session counter. When a phase runs out the notch
+    shows "Break time" / "Back to focus" and plays a sound (the sound can be turned off).
   - Calendar: a month view (pick any day to see its events; dots mark days with events)
     and the day's agenda, with reminders for today.
   - Tools: colour picker, keep awake, quick notes, and a full-size JSON formatter.
@@ -57,7 +58,8 @@ Everything lives in `~/Library/Application Support/NotchIsland/`:
 - `tray/tray.json` — file bookmarks for the Tray.
 - `QuickNotes.md` — quick notes, one bullet per note.
 
-Settings are in `UserDefaults` (`dev.notchisland.app`).
+Settings are in `UserDefaults` (`dev.notchisland.app`). "Open at login" is stored by macOS
+(System Settings → General → Login Items), not by the app.
 
 ## Layout
 
@@ -96,7 +98,12 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - Brightness uses a private framework; if Apple removes the symbol the brightness HUD
   turns itself off. The native macOS HUD still appears alongside ours.
 - Only the notched (or main) display gets a notch.
-- The meeting card has no "join" link yet; Outlook/ICS calendars are not supported.
+- Outlook/ICS calendars are not supported.
+- The Join button only appears for https links to Zoom, Google Meet, Microsoft Teams or
+  Webex (taken from the event's URL, location or notes). Other links are ignored on purpose:
+  invitations can come from anyone.
+- "Open at login" remembers where the app is. After moving the app (for example into
+  /Applications), turn it on again.
 - The JSON formatter sorts object keys and goes through `JSONSerialization`, so numbers
   beyond `Double` precision (very long IDs) lose digits.
 - Thermal state is a level (Normal/Fair/Serious/Critical), not a temperature: degrees need

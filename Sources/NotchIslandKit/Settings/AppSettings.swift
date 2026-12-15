@@ -12,6 +12,7 @@ final class AppSettings: ObservableObject {
         static let captureAnimationsEnabled = "captureAnimationsEnabled"
         static let hudEnabled = "hudEnabled"
         static let screenshotsToTray = "screenshotsToTray"
+        static let timerSound = "timerSound"
     }
 
     private let defaults: UserDefaults
@@ -25,6 +26,7 @@ final class AppSettings: ObservableObject {
     @Published var captureAnimationsEnabled: Bool { didSet { defaults.set(captureAnimationsEnabled, forKey: Key.captureAnimationsEnabled) } }
     @Published var hudEnabled: Bool { didSet { defaults.set(hudEnabled, forKey: Key.hudEnabled) } }
     @Published var screenshotsToTray: Bool { didSet { defaults.set(screenshotsToTray, forKey: Key.screenshotsToTray) } }
+    @Published var timerSound: Bool { didSet { defaults.set(timerSound, forKey: Key.timerSound) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -41,6 +43,7 @@ final class AppSettings: ObservableObject {
         captureAnimationsEnabled = defaults.object(forKey: Key.captureAnimationsEnabled) as? Bool ?? true
         hudEnabled = defaults.object(forKey: Key.hudEnabled) as? Bool ?? true
         screenshotsToTray = defaults.object(forKey: Key.screenshotsToTray) as? Bool ?? true
+        timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
     }
 
     static func clampedMinutes(_ value: Int?, fallback: Int) -> Int {

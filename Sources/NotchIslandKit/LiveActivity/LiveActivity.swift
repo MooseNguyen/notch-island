@@ -12,9 +12,16 @@ enum CaptureKind: Equatable {
     }
 }
 
+extension Pomodoro.Transition {
+    /// How long the "phase ended" wing stays up.
+    static let displaySeconds: TimeInterval = 5
+}
+
 /// Something shown in the wings of the closed notch.
 enum LiveActivity: Equatable {
     case capture(CaptureKind)
+    /// A timer phase just ran out.
+    case timerAlert(Pomodoro.Transition)
     case power(charging: Bool, percent: Int)
     case meeting(title: String, startsIn: TimeInterval)
     case pomodoro(isFocus: Bool, remaining: TimeInterval)
@@ -24,17 +31,20 @@ enum LiveActivity: Equatable {
     var priority: Int {
         switch self {
         case .capture: return 0
-        case .power: return 1
-        case .meeting: return 2
-        case .pomodoro: return 3
-        case .download: return 4
+        case .timerAlert: return 1
+        case .power: return 2
+        case .meeting: return 3
+        case .pomodoro: return 4
+        case .download: return 5
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
-        if case .capture = self { return true }
-        return false
+        switch self {
+        case .capture, .timerAlert: return true
+        default: return false
+        }
     }
 
     /// One slot per kind, so a newer activity of a kind replaces the older one.

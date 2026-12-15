@@ -9,6 +9,8 @@ struct EventSnapshot: Identifiable, Equatable {
     let start: Date
     let end: Date
     let isAllDay: Bool
+    /// A video-call link, only from a known meeting service (see `MeetingLink`).
+    var joinURL: URL? = nil
 }
 
 struct ReminderSnapshot: Identifiable, Equatable {
