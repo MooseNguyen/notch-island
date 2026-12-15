@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 
 /// Owns every long-lived service and wires them together. Created once at launch.
 final class AppEnvironment {
@@ -20,11 +21,20 @@ final class AppEnvironment {
     let camera = CameraService()
     let weather = WeatherService()
     let shortcuts: ShortcutsService
+    let microphone: MicrophoneService
     let airDrop: AirDropSender
     let nowPlaying: NowPlayingService
     /// False when another app already owns the toggle shortcut.
     var hotKeyAvailable = true
-    private lazy var settingsWindow = SettingsWindowController(settings: settings, hotKeyAvailable: { [unowned self] in self.hotKeyAvailable })
+    /// False when another app already owns ⌃⌥M.
+    private(set) var micHotKeyAvailable = true
+    private var micHotKey: HotKey?
+    private var quitObserver: NSObjectProtocol?
+    private lazy var settingsWindow = SettingsWindowController(
+        settings: settings,
+        hotKeyAvailable: { [unowned self] in self.hotKeyAvailable },
+        micHotKeyAvailable: { [unowned self] in self.micHotKeyAvailable }
+    )
     private let screenshots = ScreenshotWatcher()
     private let downloads: DownloadWatcher
     private var batteryAlerts: BatteryAlertService?
@@ -41,6 +51,7 @@ final class AppEnvironment {
         airDrop = AirDropSender(activities: activities)
         nowPlaying = NowPlayingService(activities: activities)
         shortcuts = ShortcutsService(settings: settings)
+        microphone = MicrophoneService(activities: activities)
     }
 
     func startServices() {
@@ -50,6 +61,14 @@ final class AppEnvironment {
         calendar.start()
         audioOutput.start()
         nowPlaying.start()
+        microphone.start()
+        micHotKey = HotKey(keyCode: kVK_ANSI_M, modifiers: controlKey | optionKey) { [weak self] in
+            self?.microphone.toggle()
+        }
+        micHotKeyAvailable = micHotKey != nil
+        quitObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.microphone.restoreOnQuit()
+        }
         screenshots.onScreenshot { [weak self] url in
             guard let self else { return }
             if self.settings.screenshotsToTray { self.tray.add([url]) }

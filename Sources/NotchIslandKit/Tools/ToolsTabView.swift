@@ -8,6 +8,7 @@ struct ToolsTabView: View {
     let notes: QuickNoteStore
     @ObservedObject var drafts: ToolDrafts
     let shortcuts: ShortcutsService
+    @ObservedObject var microphone: MicrophoneService
     let onSettings: () -> Void
 
     @State private var noteStatus: String?
@@ -30,6 +31,9 @@ struct ToolsTabView: View {
                         .help("Pick a colour on screen and copy its hex")
                     toolButton(keepAwake.isOn ? "Awake · On" : "Keep Awake", symbol: "cup.and.saucer.fill", isOn: keepAwake.isOn, action: keepAwake.toggle)
                         .help("Stop the Mac from sleeping")
+                    toolButton(microphone.isMuted ? "Mic · Off" : "Mic", symbol: microphone.isMuted ? "mic.slash.fill" : "mic.fill",
+                               isOn: microphone.isMuted, onColor: .red, action: microphone.toggle)
+                        .help("Mute or unmute the microphone for every app (⌃⌥M)")
                     toolButton("JSON", symbol: "curlybraces") { model.jsonExpanded = true }
                         .help("Format or minify JSON")
                     toolButton("Settings", symbol: "gearshape.fill", action: onSettings)
@@ -57,7 +61,7 @@ struct ToolsTabView: View {
         }
     }
 
-    private func toolButton(_ title: String, symbol: String, isOn: Bool = false, action: @escaping () -> Void) -> some View {
+    private func toolButton(_ title: String, symbol: String, isOn: Bool = false, onColor: Color = Theme.accent, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 12, weight: .semibold))
@@ -66,7 +70,7 @@ struct ToolsTabView: View {
                 .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(isOn ? Theme.accent : Theme.controlFill)
+                        .fill(isOn ? onColor : Theme.controlFill)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 12))
         }

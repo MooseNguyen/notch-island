@@ -26,6 +26,7 @@ struct CalendarTabView: View {
 
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
+                        QuickEventField(service: service)
                         Text(service.isSelectedDayToday ? "Today" : service.selectedDay.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                             .font(.system(size: 11, weight: .bold))
                         ScrollView {

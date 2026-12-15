@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds NotchIsland and wraps the binary into build/NotchIsland.app.
 # Usage: scripts/bundle.sh [debug|release]   (default: release)
+#        VERSION=1.2.3 scripts/bundle.sh release   (sets the app's version; used by releases)
 #
 # The linker already ad-hoc signs the binary. Do not re-sign it with
 # `codesign --sign -`: on some machines the re-signed binary is SIGKILLed at launch.
@@ -13,6 +14,16 @@ if [[ "$CONFIG" != "debug" && "$CONFIG" != "release" ]]; then
   exit 64
 fi
 
+# Check the version before anything is built or removed.
+if [[ -n "${VERSION:-}" && ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "VERSION must look like 1.2.3" >&2
+  exit 64
+fi
+if [[ ! "${BUILD_NUMBER:-1}" =~ ^[0-9]+$ ]]; then
+  echo "BUILD_NUMBER must be a whole number" >&2
+  exit 64
+fi
+
 swift build -c "$CONFIG"
 BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
 
@@ -21,6 +32,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/NotchIsland" "$APP/Contents/MacOS/NotchIsland"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+if [[ -n "${VERSION:-}" ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUMBER:-1}" "$APP/Contents/Info.plist"
+fi
 
 # Now playing for every player (YouTube in a browser, Podcasts…): see Vendor/mediaremote-adapter/VENDOR.md.
 ADAPTER_SRC="Vendor/mediaremote-adapter"

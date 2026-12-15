@@ -78,7 +78,10 @@ struct TimerTabView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            Spacer(minLength: 0)
+            FocusWeekCard(service: service)
         }
+        .padding(.leading, 40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

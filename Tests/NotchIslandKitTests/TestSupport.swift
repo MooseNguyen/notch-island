@@ -192,3 +192,35 @@ func startGuard(then childScript: String = "exec sleep 30") -> GuardRun? {
 func makeImage() -> NSImage {
     NSImage(size: NSSize(width: 4, height: 4))
 }
+
+func writeText(_ text: String, to url: URL) {
+    try? text.write(to: url, atomically: true, encoding: .utf8)
+}
+
+func secondsFromNow(_ seconds: Double) -> Date {
+    Date().addingTimeInterval(seconds)
+}
+
+/// `days` from today at `hour:minute`, in the machine's calendar (NSDataDetector reads
+/// "tomorrow" against the real clock).
+func localDate(daysFromToday days: Int, hour: Int, minute: Int) -> Date {
+    let calendar = Calendar.current
+    let day = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: Date()))!
+    return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day)!
+}
+
+func weekday(of date: Date) -> Int {
+    Calendar.current.component(.weekday, from: date)
+}
+
+func isStartOfDay(_ date: Date) -> Bool {
+    Calendar.current.startOfDay(for: date) == date
+}
+
+func minutesBetween(_ start: Date, _ end: Date) -> Int {
+    Int(end.timeIntervalSince(start) / 60)
+}
+
+func locale(_ identifier: String) -> Locale {
+    Locale(identifier: identifier)
+}

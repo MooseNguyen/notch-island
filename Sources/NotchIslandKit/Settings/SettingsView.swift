@@ -5,6 +5,7 @@ struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var launchAtLogin: LaunchAtLogin
     let hotKeyAvailable: Bool
+    let micHotKeyAvailable: Bool
     @State private var newZone = ""
     @State private var zoneError: String?
 
@@ -33,6 +34,7 @@ struct SettingsView: View {
                 Toggle("Show volume and brightness on the notch", isOn: $settings.hudEnabled)
                 Toggle("Add new screenshots to the Tray", isOn: $settings.screenshotsToTray)
                 LabeledContent("Toggle the notch", value: HotKey.toggleLabel(available: hotKeyAvailable))
+                LabeledContent("Mute or unmute the microphone", value: HotKey.label("⌃⌥M", available: micHotKeyAvailable))
             }
 
             Section("Tabs") {
@@ -135,18 +137,20 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let settings: AppSettings
     private let launchAtLogin = LaunchAtLogin()
     private let hotKeyAvailable: () -> Bool
+    private let micHotKeyAvailable: () -> Bool
     /// The app in front before Settings opened; it gets the focus back on close.
     private var previousApp: NSRunningApplication?
 
-    init(settings: AppSettings, hotKeyAvailable: @escaping () -> Bool) {
+    init(settings: AppSettings, hotKeyAvailable: @escaping () -> Bool, micHotKeyAvailable: @escaping () -> Bool) {
         self.settings = settings
         self.hotKeyAvailable = hotKeyAvailable
+        self.micHotKeyAvailable = micHotKeyAvailable
     }
 
     func show() {
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(
-                rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin, hotKeyAvailable: hotKeyAvailable())
+                rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin, hotKeyAvailable: hotKeyAvailable(), micHotKeyAvailable: micHotKeyAvailable())
             ))
             window.title = "NotchIsland Settings"
             window.styleMask = [.titled, .closable]

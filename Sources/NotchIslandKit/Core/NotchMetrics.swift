@@ -66,7 +66,7 @@ enum NotchMetrics {
         case .island: size = CGSize(width: 1000, height: 310)
         case .clipboard: size = CGSize(width: 900, height: 170)
         case .tray: size = CGSize(width: 900, height: 170)
-        case .timer: size = CGSize(width: 640, height: 140)
+        case .timer: size = CGSize(width: 860, height: 140)
         case .calendar: size = CGSize(width: 800, height: 230)
         case .music: size = CGSize(width: 460, height: 320)
         case .dev: size = CGSize(width: 900, height: 320)

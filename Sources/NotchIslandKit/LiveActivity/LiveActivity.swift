@@ -12,6 +12,13 @@ enum CaptureKind: Equatable {
     }
 }
 
+enum MicNotice: Equatable {
+    case muted, cannotMute
+
+    /// How long "Can't mute" stays up.
+    static let cannotMuteSeconds: TimeInterval = 2.4
+}
+
 extension Pomodoro.Transition {
     /// How long the "phase ended" wing stays up.
     static let displaySeconds: TimeInterval = 5
@@ -27,6 +34,8 @@ enum LiveActivity: Equatable {
     /// A timer phase just ran out.
     case timerAlert(Pomodoro.Transition)
     case batteryAlert(BatteryAlert)
+    /// The microphone is muted (stays up), or the current one can't be muted (brief).
+    case microphone(MicNotice)
     case power(charging: Bool, percent: Int)
     case meeting(title: String, startsIn: TimeInterval)
     case pomodoro(isFocus: Bool, remaining: TimeInterval, paused: Bool = false)
@@ -43,18 +52,20 @@ enum LiveActivity: Equatable {
         case .downloaded: return 2
         case .timerAlert: return 3
         case .batteryAlert: return 4
-        case .power: return 5
-        case .meeting: return 6
-        case .pomodoro: return 7
-        case .download: return 8
-        case .nowPlaying: return 9
+        case .microphone(.cannotMute): return 5
+        case .microphone(.muted): return 6
+        case .power: return 7
+        case .meeting: return 8
+        case .pomodoro: return 9
+        case .download: return 10
+        case .nowPlaying: return 11
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
         switch self {
-        case .capture, .shared, .timerAlert, .batteryAlert: return true
+        case .capture, .shared, .timerAlert, .batteryAlert, .microphone: return true
         default: return false
         }
     }

@@ -38,6 +38,8 @@ enum FaceMood: Equatable {
         case .timerAlert(.breakEnded): return .determined
         case .batteryAlert(.macFull): return .charged
         case .batteryAlert: return .tired
+        case .microphone(.cannotMute): return .surprised
+        case .microphone(.muted): return nil
         case .power(let charging, _): return charging ? .charged : nil
         case .meeting(_, let startsIn): return startsIn <= meetingAlertSeconds ? .alert : nil
         case .pomodoro, .download, .nowPlaying: return nil

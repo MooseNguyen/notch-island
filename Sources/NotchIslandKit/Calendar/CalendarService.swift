@@ -85,6 +85,41 @@ final class CalendarService: ObservableObject {
         loadEventDays()
     }
 
+    /// Adds `draft` to the default calendar and shows its day; the new event's identifier, or
+    /// nil if it couldn't be saved.
+    func add(_ draft: QuickEventDraft) -> String? {
+        guard auth == .granted, let calendar = store.defaultCalendarForNewEvents else { return nil }
+        let event = EKEvent(eventStore: store)
+        event.title = draft.title
+        event.startDate = draft.start
+        event.endDate = draft.end
+        event.isAllDay = draft.isAllDay
+        event.calendar = calendar
+        do {
+            try store.save(event, span: .thisEvent)
+        } catch {
+            log.error("Saving a new event failed")
+            return nil
+        }
+        select(day: draft.start)
+        reload()
+        return event.eventIdentifier
+    }
+
+    /// Removes an event added a moment ago (the Undo after Add).
+    @discardableResult
+    func removeAdded(_ identifier: String) -> Bool {
+        guard let event = store.event(withIdentifier: identifier) else { return false }
+        do {
+            try store.remove(event, span: .thisEvent)
+        } catch {
+            log.error("Undoing a new event failed")
+            return false
+        }
+        reload()
+        return true
+    }
+
     func openPrivacySettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") else { return }
         NSWorkspace.shared.open(url)

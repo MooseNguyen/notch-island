@@ -31,6 +31,7 @@ struct TabContentView: View {
                     notes: environment.quickNotes,
                     drafts: environment.toolDrafts,
                     shortcuts: environment.shortcuts,
+                    microphone: environment.microphone,
                     onSettings: onSettings
                 )
             }

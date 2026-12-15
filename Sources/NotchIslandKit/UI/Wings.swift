@@ -87,6 +87,10 @@ struct ActivityWings: View {
                 Image(systemName: "headphones").foregroundStyle(.orange)
                     .symbolEffect(.pulse)
             }
+        case .microphone(let notice):
+            Image(systemName: "mic.slash.fill")
+                .foregroundStyle(notice == .muted ? .red : .orange)
+                .symbolEffect(.bounce, value: activity)
         case .power(let charging, _):
             Image(systemName: charging ? "bolt.fill" : "powerplug")
                 .foregroundStyle(charging ? .green : .white.opacity(0.7))
@@ -125,6 +129,11 @@ struct ActivityWings: View {
             case .macFull: Text("Full")
             case .macLow(let percent), .deviceLow(_, let percent): Text(verbatim: String(percent) + "%").monospacedDigit()
             }
+        case .microphone(let notice):
+            Text(notice == .muted ? "Mic off" : "Can't mute")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(notice == .muted ? .red : .orange)
+                .fixedSize()
         case .power(_, let percent):
             Text("\(percent)%").monospacedDigit()
         case .meeting(_, let startsIn):

@@ -4,8 +4,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
 
 - **Closed:** a black pill around the notch. Its wings show the volume/brightness HUD or
   a live activity (copy/screenshot, files sent with AirDrop, download in progress or done,
-  Pomodoro, low battery or fully charged, charger plugged, meeting soon, music playing with
-  its cover). Downloads show a percentage for Safari and the size so far for other browsers.
+  Pomodoro, low battery or fully charged, microphone muted, charger plugged, meeting soon,
+  music playing with its cover). Downloads show a percentage for Safari and the size so far for other browsers.
   A small face that follows the pointer sits in a band under the notch and reacts to these
   events: surprised on a capture, a wink when files are sent or a download finishes, a hop
   when focus ends, a squint when the break ends, droopy when a battery is low, green while
@@ -35,9 +35,15 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     accept are dimmed.
   - Timer: Pomodoro with Focus/Break, Pause/Resume and a session counter. When a phase runs out the notch
     shows "Break time" / "Back to focus" and plays a sound (the sound can be turned off).
+    A chart shows the focus minutes of the last seven days and today's total; only focus
+    sessions that run their full length count.
   - Calendar: a month view (pick any day to see its events; dots mark days with events)
-    and the day's agenda, with reminders for today.
-  - Tools: colour picker, keep awake, quick notes, a full-size JSON formatter, and your
+    and the day's agenda, with reminders for today. Above the agenda, type an event in one
+    English sentence ("Lunch tomorrow 12:30", "Team sync 3-4pm", "Dentist Friday"); a preview
+    shows how it was read, Return adds it to your default calendar, and Undo is offered for
+    a few seconds. Events last an hour unless a range is typed; a day without a time is all day.
+  - Tools: colour picker, keep awake, microphone mute (also **⌃⌥M** anywhere; the notch
+    shows "Mic off" while muted and the app unmutes on quit what it muted), quick notes, a full-size JSON formatter, and your
     shortcuts from the Shortcuts app: pin up to four as buttons (click to run) and run, pin or
     unpin any of them from the **All Shortcuts** menu.
   - Dev: listening TCP ports (click to open `localhost:PORT`; Stop asks for a second click,
@@ -51,9 +57,18 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
 
 ## Requirements
 
-- macOS 14 or later, Apple silicon or Intel.
+- macOS 14 or later. Built from source it runs on Apple silicon or Intel; release builds are
+  for Apple silicon (every Mac with a notch).
 - Swift 5.10+ toolchain. Command Line Tools are enough; Xcode is not required.
-- No third-party dependencies.
+- One vendored dependency, built from source:
+  [mediaremote-adapter](Vendor/mediaremote-adapter/VENDOR.md) (BSD 3-Clause).
+
+## Install
+
+Download `NotchIsland-x.y.z.zip` from the repository's **Releases** page and check it
+against the `.sha256` file next to it (`shasum -a 256 NotchIsland-x.y.z.zip`). The app is not
+signed or notarized by Apple: after unzipping, right-click **NotchIsland.app** and choose
+**Open** the first time.
 
 ## Build, test, run
 
@@ -69,6 +84,22 @@ Command Line Tools installed it is not on the default search path.
 `scripts/bundle.sh` also compiles the vendored media adapter with clang into
 `Contents/Resources/MediaRemoteAdapter/`; `swift run` alone has no Music support beyond
 Spotify and Music.
+
+## CI and releases
+
+GitHub Actions (`.github/workflows/`) runs the tests and builds the app on every push to
+`main` and every pull request, on a `macos-26` runner. To publish a release, tag a commit
+with its version and push the tag:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The release workflow tests, builds with that version in `Info.plist`, zips the app with a
+SHA-256 checksum and creates the GitHub release. Only that job can write to the repository;
+actions are pinned to commit hashes. Locally, `VERSION=1.0.0 scripts/bundle.sh release`
+builds the same versioned app.
 
 Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 
@@ -102,6 +133,7 @@ Everything lives in `~/Library/Application Support/NotchIsland/`:
   to disk, even when pinned: a pinned secret lasts until you quit.
 - `tray/tray.json` — file bookmarks for the Tray.
 - `QuickNotes.md` — quick notes, one bullet per note.
+- `focus-history.json` — completed focus sessions and minutes per day, last 30 days.
 
 Settings, including the identifiers of pinned shortcuts, are in `UserDefaults` (`dev.notchisland.app`). "Open at login" is stored by macOS
 (System Settings → General → Login Items), not by the app.

@@ -29,7 +29,12 @@ final class HotKey {
 
     /// Text for the toggle shortcut in Settings.
     static func toggleLabel(available: Bool) -> String {
-        available ? "⌃⌥N" : "⌃⌥N (unavailable: used by another app)"
+        label("⌃⌥N", available: available)
+    }
+
+    /// "⌃⌥M", or a note that another app owns it.
+    static func label(_ keys: String, available: Bool) -> String {
+        available ? keys : keys + " (unavailable: used by another app)"
     }
 
     deinit {

@@ -1,0 +1,71 @@
+name: Release
+
+# Push a tag like v1.2.3 to build, zip and publish the app on GitHub Releases.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the version from the tag
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tags must look like v1.2.3" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: ./scripts/test.sh
+
+      - name: Build the app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ./scripts/bundle.sh release
+
+      - name: Zip and checksum
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          zip="NotchIsland-$VERSION.zip"
+          ditto -c -k --sequesterRsrc --keepParent build/NotchIsland.app "$zip"
+          shasum -a 256 "$zip" > "$zip.sha256"
+          {
+            echo "NotchIsland $VERSION for Apple Silicon Macs, macOS 14 or later."
+            echo
+            echo "The app is not signed or notarized by Apple. After unzipping, right-click"
+            echo "NotchIsland.app and choose **Open** the first time (or run"
+            echo '`xattr -dr com.apple.quarantine NotchIsland.app`).'
+            echo
+            echo "SHA-256:"
+            echo '```'
+            cat "$zip.sha256"
+            echo '```'
+          } > notes.md
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "NotchIsland-$VERSION.zip" "NotchIsland-$VERSION.zip.sha256" \
+            --title "NotchIsland $VERSION" \
+            --notes-file notes.md \
+            --verify-tag

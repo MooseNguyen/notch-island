@@ -1,10 +1,13 @@
 import AppKit
 import Combine
+import os
 
 /// Runs the Pomodoro clock while active and mirrors it in the notch wings.
 final class PomodoroService: ObservableObject {
     @Published private(set) var state: Pomodoro
     @Published private(set) var now = Date()
+    /// Completed focus sessions per day, saved to disk.
+    @Published private(set) var history: FocusHistory
 
     private let activities: LiveActivityCenter
     private let settings: AppSettings
@@ -12,10 +15,13 @@ final class PomodoroService: ObservableObject {
     static let alertSound = "Glass"
     private var timer: Timer?
     private var settingsObservers: Set<AnyCancellable> = []
+    private let historyStore: FocusHistoryStore
 
-    init(settings: AppSettings, activities: LiveActivityCenter) {
+    init(settings: AppSettings, activities: LiveActivityCenter, historyStore: FocusHistoryStore = .standard) {
         self.activities = activities
         self.settings = settings
+        self.historyStore = historyStore
+        history = historyStore.load()
         state = Pomodoro(focusMinutes: settings.focusMinutes, breakMinutes: settings.breakMinutes)
         // New durations apply from the next phase that starts.
         settings.$focusMinutes.sink { [weak self] in self?.state.focusMinutes = $0 }.store(in: &settingsObservers)
@@ -23,6 +29,10 @@ final class PomodoroService: ObservableObject {
     }
 
     var remaining: TimeInterval { state.remaining(now: now) }
+
+    var today: FocusDay { history.day(of: now, calendar: .current) }
+
+    func lastWeek() -> [FocusBar] { history.lastWeek(endingOn: now, calendar: .current) }
 
     func start() {
         now = Date()
@@ -86,11 +96,29 @@ final class PomodoroService: ObservableObject {
     }
 
     private func tick() {
-        now = Date()
+        tick(at: Date())
+    }
+
+    /// Internal so tests can move time forward.
+    func tick(at date: Date) {
+        now = date
+        let focusLength = state.phaseDuration
+        let focusEnd = state.endsAt
         let transition = state.tick(now: now)
         if state.phase == .idle { stopTimer() }
         publishActivity()
-        if let transition { announce(transition) }
+        guard let transition else { return }
+        if transition == .focusEnded {
+            recordFocus(minutes: Int((focusLength / 60).rounded()), endedAt: focusEnd ?? now)
+        }
+        announce(transition)
+    }
+
+    private func recordFocus(minutes: Int, endedAt: Date) {
+        history.record(minutes: minutes, at: endedAt, calendar: .current)
+        if !historyStore.save(history) {
+            Logger(subsystem: "dev.notchisland.app", category: "pomodoro").error("Saving focus history failed")
+        }
     }
 
     /// Tells the user a phase ran out: a wing on the notch and, if enabled, a sound.
