@@ -6,12 +6,14 @@ struct ClosedNotchContent: View {
     @ObservedObject private var activities: LiveActivityCenter
     @ObservedObject private var hud: HUDService
     @ObservedObject private var nowPlaying: NowPlayingService
+    @ObservedObject private var airDrop: AirDropSender
 
     init(model: NotchViewModel, environment: AppEnvironment) {
         self.model = model
         _activities = ObservedObject(wrappedValue: environment.activities)
         _hud = ObservedObject(wrappedValue: environment.hud)
         _nowPlaying = ObservedObject(wrappedValue: environment.nowPlaying)
+        _airDrop = ObservedObject(wrappedValue: environment.airDrop)
     }
 
     private var wingWidth: CGFloat {
@@ -24,7 +26,7 @@ struct ClosedNotchContent: View {
                 if let kind = hud.visible {
                     HUDWings(kind: kind, notchWidth: model.notchSize.width, wingWidth: wingWidth)
                 } else if let activity = activities.current {
-                    ActivityWings(activity: activity, notchWidth: model.notchSize.width, wingWidth: wingWidth, artwork: nowPlaying.artwork)
+                    ActivityWings(activity: activity, notchWidth: model.notchSize.width, wingWidth: wingWidth, artwork: ActivityArtwork.image(for: activity, nowPlaying: nowPlaying.artwork, sent: airDrop.sent?.preview))
                 } else {
                     Color.clear
                 }

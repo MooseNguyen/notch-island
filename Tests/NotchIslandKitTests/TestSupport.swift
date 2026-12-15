@@ -188,3 +188,7 @@ func startGuard(then childScript: String = "exec sleep 30") -> GuardRun? {
     guard let pid = Int32(String(decoding: line, as: UTF8.self)) else { return nil }
     return GuardRun(process: process, stdin: stdin, childPID: pid)
 }
+
+func makeImage() -> NSImage {
+    NSImage(size: NSSize(width: 4, height: 4))
+}

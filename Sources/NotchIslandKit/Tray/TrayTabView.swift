@@ -47,7 +47,7 @@ struct TrayTabView: View {
 /// Drop files here to AirDrop them without keeping them; click to AirDrop everything in the
 /// Tray. While files are dragged over it, it shows what is about to be sent.
 private struct AirDropBox: View {
-    let airDrop: AirDropSender
+    @ObservedObject var airDrop: AirDropSender
     let trayFiles: [URL]
     @State private var targeted = false
     @State private var hovering = false
@@ -64,6 +64,8 @@ private struct AirDropBox: View {
             VStack(spacing: 8) {
                 if targeted, !previews.isEmpty {
                     stack
+                } else if !targeted, let sent = airDrop.sent {
+                    sentBadge(sent)
                 } else {
                     Image(systemName: "paperplane.fill")
                         .font(.system(size: 24, weight: .semibold))
@@ -71,7 +73,7 @@ private struct AirDropBox: View {
                 }
                 Text("AirDrop")
                     .font(.system(size: 13, weight: .bold))
-                Text(AirDropBoxCaption.text(names: dragged.map(\.lastPathComponent), dragging: targeted, trayCount: trayFiles.count))
+                Text(caption)
                     .font(.system(size: 10, weight: targeted ? .semibold : .regular))
                     .foregroundStyle(targeted ? Color.white : Theme.secondaryText)
                     .lineLimit(2)
@@ -100,9 +102,40 @@ private struct AirDropBox: View {
         ))
         .animation(.easeOut(duration: 0.15), value: targeted)
         .animation(.easeOut(duration: 0.15), value: previews.count)
+        .animation(.spring(duration: 0.3), value: airDrop.sent)
         .help(trayFiles.isEmpty ? "Drop files to send them with AirDrop" : "Click to send every file in the tray with AirDrop")
         .accessibilityLabel("AirDrop")
         .accessibilityHint(trayFiles.isEmpty ? "Drop files here to send them" : "Sends every file in the tray")
+    }
+
+    private var caption: String {
+        if !targeted, let sent = airDrop.sent { return AirDropBoxCaption.sent(count: sent.count) }
+        return AirDropBoxCaption.text(names: dragged.map(\.lastPathComponent), dragging: targeted, trayCount: trayFiles.count)
+    }
+
+    /// The file just sent, with a green check.
+    private func sentBadge(_ sent: SentAirDrop) -> some View {
+        Group {
+            if let preview = sent.preview {
+                Image(nsImage: preview)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: Self.previewSize.width, height: Self.previewSize.height)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                Image(systemName: "paperplane.fill")
+                    .font(.system(size: 24, weight: .semibold))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 16))
+                .foregroundStyle(.white, .green)
+                .offset(x: 6, y: 6)
+        }
+        .frame(height: Self.previewSize.height + 8)
+        .transition(.scale.combined(with: .opacity))
+        .accessibilityHidden(true)
     }
 
     /// Up to three thumbnails, fanned out.

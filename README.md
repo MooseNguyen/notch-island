@@ -24,7 +24,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   - Clipboard: searchable history cards; recording can be paused.
   - Tray: parked files with Quick Look previews; new screenshots are added automatically
     (can be turned off in Settings). An AirDrop box sits on the right: drag files over it to
-    see what will be sent, drop them to send them without keeping them, or click it to send everything in the Tray; each file
+    see what will be sent, drop them to send them without keeping them (once sent, the box
+    and the notch show the file with "Sent" for a moment), or click it to send everything in the Tray; each file
     also has its own AirDrop button. On the other tabs, dragging files over the open notch
     splits it in two: drop on the left to keep them in the Tray, on the right to AirDrop them.
   - Music: what is playing in any app (Music, Spotify, YouTube in a browser, Podcasts…):

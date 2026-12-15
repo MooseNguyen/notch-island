@@ -27,6 +27,10 @@ enum AirDropBoxCaption {
         }
         return trayCount == 0 ? "Drop files here" : "Drop files here, or click to send all"
     }
+
+    static func sent(count: Int) -> String {
+        count == 1 ? "Sent" : "Sent " + String(count) + " files"
+    }
 }
 
 enum AirDrop {
@@ -37,9 +41,25 @@ enum AirDrop {
 }
 
 /// Opens the system AirDrop picker and shows a wing once the files are sent.
-final class AirDropSender: NSObject, NSSharingServiceDelegate {
+/// What was just sent, shown for a moment in the notch and in the Tray's AirDrop box.
+struct SentAirDrop: Equatable {
+    let id = UUID()
+    let count: Int
+    /// Thumbnail of the first file, or its icon.
+    let preview: NSImage?
+
+    static func == (lhs: SentAirDrop, rhs: SentAirDrop) -> Bool { lhs.id == rhs.id }
+}
+
+final class AirDropSender: NSObject, ObservableObject, NSSharingServiceDelegate {
+    @Published private(set) var sent: SentAirDrop?
+
     private let activities: LiveActivityCenter
+    /// Preview of the first file being sent, made while the AirDrop picker is open.
+    private var pendingPreview: NSImage?
+    private var pendingFile: URL?
     static let sentDisplaySeconds: TimeInterval = 2.4
+    static let previewSize = CGSize(width: 64, height: 64)
 
     init(activities: LiveActivityCenter) {
         self.activities = activities
@@ -53,12 +73,40 @@ final class AirDropSender: NSObject, NSSharingServiceDelegate {
             return
         }
         service.delegate = self
+        preparePreview(of: files[0])
         // The notch panel never activates the app; the picker needs it in front.
         NSApp.activate()
         service.perform(withItems: files)
     }
 
     func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
-        activities.post(.shared(count: items.count), duration: Self.sentDisplaySeconds)
+        shareSucceeded(count: items.count, preview: pendingPreview)
+    }
+
+    func shareSucceeded(count: Int, preview: NSImage?) {
+        let shown = SentAirDrop(count: count, preview: preview)
+        sent = shown
+        pendingPreview = nil
+        pendingFile = nil
+        activities.post(.shared(count: count), duration: Self.sentDisplaySeconds)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.sentDisplaySeconds) { [weak self] in
+            self?.clearSent(shown)
+        }
+    }
+
+    /// Clears `shown` unless something newer was sent since.
+    func clearSent(_ shown: SentAirDrop?) {
+        guard let shown, sent == shown else { return }
+        sent = nil
+    }
+
+    private func preparePreview(of file: URL) {
+        pendingFile = file
+        pendingPreview = NSWorkspace.shared.icon(forFile: file.path)
+        Task { @MainActor [weak self] in
+            guard let thumbnail = await TrayPreview.thumbnail(for: file, size: Self.previewSize),
+                  let self, self.pendingFile == file else { return }
+            self.pendingPreview = thumbnail
+        }
     }
 }

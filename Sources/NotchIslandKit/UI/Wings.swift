@@ -1,11 +1,22 @@
 import SwiftUI
 
+/// The picture a wing shows in place of its symbol, if any.
+enum ActivityArtwork {
+    static func image(for activity: LiveActivity, nowPlaying: NSImage?, sent: NSImage?) -> NSImage? {
+        switch activity {
+        case .nowPlaying: return nowPlaying
+        case .shared: return sent
+        default: return nil
+        }
+    }
+}
+
 /// Left and right wing content for a live activity.
 struct ActivityWings: View {
     let activity: LiveActivity
     let notchWidth: CGFloat
     let wingWidth: CGFloat
-    /// Cover art of the playing song, for the Now Playing wing.
+    /// Cover art for Now Playing, or the sent file for AirDrop (see `ActivityArtwork`).
     var artwork: NSImage?
 
     var body: some View {
@@ -22,6 +33,14 @@ struct ActivityWings: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func thumbnail(_ image: NSImage) -> some View {
+        Image(nsImage: image)
+            .resizable()
+            .aspectRatio(contentMode: .fill)
+            .frame(width: 20, height: 20)
+            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+    }
+
     @ViewBuilder private var leading: some View {
         switch activity {
         case .capture(let kind):
@@ -34,11 +53,7 @@ struct ActivityWings: View {
                 .symbolEffect(.bounce, value: activity)
         case .nowPlaying:
             if let artwork {
-                Image(nsImage: artwork)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: 20, height: 20)
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                thumbnail(artwork)
             } else {
                 Image(systemName: "music.note").foregroundStyle(.pink)
             }
@@ -47,9 +62,20 @@ struct ActivityWings: View {
                 .foregroundStyle(.green)
                 .symbolEffect(.bounce, value: activity)
         case .shared:
-            Image(systemName: "paperplane.fill")
-                .foregroundStyle(.cyan)
-                .symbolEffect(.bounce, value: activity)
+            if let artwork {
+                thumbnail(artwork)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "paperplane.circle.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white, .cyan)
+                            .offset(x: 4, y: 4)
+                    }
+                    .transition(.scale.combined(with: .opacity))
+            } else {
+                Image(systemName: "paperplane.fill")
+                    .foregroundStyle(.cyan)
+                    .symbolEffect(.bounce, value: activity)
+            }
         case .batteryAlert(let alert):
             switch alert {
             case .macFull:
