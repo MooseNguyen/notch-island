@@ -13,6 +13,8 @@ final class AppSettings: ObservableObject {
         static let hudEnabled = "hudEnabled"
         static let screenshotsToTray = "screenshotsToTray"
         static let timerSound = "timerSound"
+        static let knownTabs = "knownTabs"
+        static let devFolder = "devFolder"
     }
 
     private let defaults: UserDefaults
@@ -27,14 +29,20 @@ final class AppSettings: ObservableObject {
     @Published var hudEnabled: Bool { didSet { defaults.set(hudEnabled, forKey: Key.hudEnabled) } }
     @Published var screenshotsToTray: Bool { didSet { defaults.set(screenshotsToTray, forKey: Key.screenshotsToTray) } }
     @Published var timerSound: Bool { didSet { defaults.set(timerSound, forKey: Key.timerSound) } }
+    /// The folder the Dev tab scans for git repositories.
+    @Published var devFolder: String { didSet { defaults.set(devFolder, forKey: Key.devFolder) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         if let raw = defaults.stringArray(forKey: Key.enabledTabs) {
-            enabledTabs = DockTab.decodeKnown(raw)
+            // Tabs added since the list was saved show up once; after that the user decides.
+            let known = defaults.stringArray(forKey: Key.knownTabs).map(DockTab.decodeKnown) ?? DockTab.legacyTabs
+            let wanted = Set(DockTab.decodeKnown(raw) + DockTab.allCases.filter { !known.contains($0) })
+            enabledTabs = DockTab.allCases.filter(wanted.contains)
         } else {
             enabledTabs = DockTab.allCases
         }
+        defaults.set(DockTab.allCases.map(\.rawValue), forKey: Key.knownTabs)
         openOnHover = defaults.object(forKey: Key.openOnHover) as? Bool ?? true
         eyesEnabled = defaults.object(forKey: Key.eyesEnabled) as? Bool ?? true
         focusMinutes = Self.clampedMinutes(defaults.object(forKey: Key.focusMinutes) as? Int, fallback: 25)
@@ -44,6 +52,7 @@ final class AppSettings: ObservableObject {
         hudEnabled = defaults.object(forKey: Key.hudEnabled) as? Bool ?? true
         screenshotsToTray = defaults.object(forKey: Key.screenshotsToTray) as? Bool ?? true
         timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
+        devFolder = defaults.string(forKey: Key.devFolder) ?? NSHomeDirectory() + "/Dev"
     }
 
     static func clampedMinutes(_ value: Int?, fallback: Int) -> Int {

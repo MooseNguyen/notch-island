@@ -2,7 +2,11 @@ import Foundation
 
 /// A tab of the open notch dashboard.
 enum DockTab: String, CaseIterable, Codable, Identifiable {
-    case island, clipboard, tray, timer, calendar, tools
+    case island, clipboard, tray, dev, timer, calendar, tools
+
+    /// The tabs that existed before tabs were tracked as "known"; anything else is new to users
+    /// who saved their tab list before it was added.
+    static let legacyTabs: [DockTab] = [.island, .clipboard, .tray, .timer, .calendar, .tools]
 
     var id: String { rawValue }
 
@@ -14,6 +18,7 @@ enum DockTab: String, CaseIterable, Codable, Identifiable {
         case .timer: return "Timer"
         case .calendar: return "Calendar"
         case .tools: return "Tools"
+        case .dev: return "Dev"
         }
     }
 
@@ -25,6 +30,7 @@ enum DockTab: String, CaseIterable, Codable, Identifiable {
         case .timer: return "timer"
         case .calendar: return "calendar"
         case .tools: return "wrench.and.screwdriver"
+        case .dev: return "chevron.left.forwardslash.chevron.right"
         }
     }
 

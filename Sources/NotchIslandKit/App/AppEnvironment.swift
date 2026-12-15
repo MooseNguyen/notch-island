@@ -15,6 +15,7 @@ final class AppEnvironment {
     let keepAwake = KeepAwake()
     let quickNotes = QuickNoteStore()
     let toolDrafts = ToolDrafts()
+    let dev: DevService
     /// False when another app already owns the toggle shortcut.
     var hotKeyAvailable = true
     private lazy var settingsWindow = SettingsWindowController(settings: settings, hotKeyAvailable: { [unowned self] in self.hotKeyAvailable })
@@ -29,6 +30,7 @@ final class AppEnvironment {
         pomodoro = PomodoroService(settings: settings, activities: activities)
         calendar = CalendarService(activities: activities)
         downloads = DownloadWatcher(activities: activities)
+        dev = DevService(settings: settings)
     }
 
     func startServices() {

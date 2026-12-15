@@ -52,6 +52,18 @@ struct SettingsView: View {
                 Toggle("Play a sound when a timer phase ends", isOn: $settings.timerSound)
             }
 
+            Section("Dev") {
+                LabeledContent("Repositories folder") {
+                    HStack {
+                        Text(settings.devFolder)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .foregroundStyle(.secondary)
+                        Button("Choose…", action: chooseDevFolder)
+                    }
+                }
+            }
+
             Section("World Clock") {
                 ForEach(settings.worldClocks, id: \.self) { zone in
                     HStack {
@@ -93,6 +105,20 @@ struct SettingsView: View {
         }
         newZone = ""
         zoneError = nil
+    }
+
+    /// Picks the folder the Dev tab scans. Folders inside Desktop or Documents make macOS
+    /// ask for access the first time.
+    private func chooseDevFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = URL(fileURLWithPath: settings.devFolder)
+        panel.prompt = "Use Folder"
+        if panel.runModal() == .OK, let url = panel.url {
+            settings.devFolder = url.path
+        }
     }
 }
 

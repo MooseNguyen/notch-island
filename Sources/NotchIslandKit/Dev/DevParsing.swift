@@ -1,0 +1,163 @@
+import Foundation
+
+/// A TCP port a process is listening on.
+struct ListeningPort: Equatable, Identifiable {
+    let pid: Int32
+    let command: String
+    let port: Int
+    /// Owned by the current user, so it may be stopped.
+    let isOwn: Bool
+
+    var id: String { "\(pid):\(port)" }
+
+    /// Plain digits: SwiftUI's `Text("\(number)")` would group them by locale (":5.000").
+    var portLabel: String { ":" + String(port) }
+    var pidLabel: String { String(pid) }
+}
+
+/// Reads `lsof -nP -iTCP -sTCP:LISTEN -F pcun` output: one `p` (pid) line per process, then
+/// its `c` (command), `u` (user id) and one `n` (address) line per socket.
+enum LsofParser {
+    static let command = Command(executable: "/usr/sbin/lsof", arguments: ["-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcun"], timeout: 5)
+
+    static func parse(_ output: String, currentUser: UInt32) -> [ListeningPort] {
+        var ports: [ListeningPort] = []
+        var seen = Set<String>()
+        var pid: Int32?
+        var name = ""
+        var uid: UInt32?
+        for line in output.split(separator: "\n") {
+            let field = line.first
+            let value = String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
+            switch field {
+            case "p":
+                pid = Int32(value)
+                name = ""
+                uid = nil
+            case "c":
+                name = value
+            case "u":
+                uid = UInt32(value)
+            case "n":
+                // "*:3000", "127.0.0.1:3000", "[::1]:3000": the port follows the last colon.
+                guard let pid, let colon = value.lastIndex(of: ":"),
+                      let port = Int(value[value.index(after: colon)...]) else { continue }
+                let item = ListeningPort(pid: pid, command: name, port: port, isOwn: uid == currentUser)
+                if seen.insert(item.id).inserted { ports.append(item) }
+            default:
+                continue
+            }
+        }
+        return ports.sorted { ($0.port, $0.pid) < ($1.port, $1.pid) }
+    }
+}
+
+struct RepoStatus: Equatable {
+    /// nil when HEAD is detached.
+    let branch: String?
+    let hasUpstream: Bool
+    /// Commits not pushed / not pulled yet.
+    let ahead: Int
+    let behind: Int
+    /// Changed, staged and untracked files.
+    let changedFiles: Int
+}
+
+struct LastCommit: Equatable {
+    let subject: String
+    let date: Date
+}
+
+/// Reads `git status --porcelain=v2 --branch` and `git log -1 --format=%ct%x00%s`.
+enum GitStatusParser {
+    static func parse(_ output: String) -> RepoStatus? {
+        var branch: String?
+        var sawBranch = false
+        var hasUpstream = false
+        var ahead = 0, behind = 0, changed = 0
+        for line in output.split(separator: "\n") {
+            if line.hasPrefix("# branch.head ") {
+                sawBranch = true
+                let head = String(line.dropFirst("# branch.head ".count))
+                branch = head == "(detached)" ? nil : head
+            } else if line.hasPrefix("# branch.upstream ") {
+                hasUpstream = true
+            } else if line.hasPrefix("# branch.ab ") {
+                let parts = line.split(separator: " ")
+                if parts.count == 4 {
+                    ahead = Int(parts[2].dropFirst()) ?? 0
+                    behind = Int(parts[3].dropFirst()) ?? 0
+                }
+            } else if let kind = line.first, "12u?".contains(kind) {
+                changed += 1
+            }
+        }
+        guard sawBranch else { return nil }
+        return RepoStatus(branch: branch, hasUpstream: hasUpstream, ahead: ahead, behind: behind, changedFiles: changed)
+    }
+
+    static func parseLastCommit(_ output: String) -> LastCommit? {
+        let line = output.trimmingCharacters(in: .newlines)
+        let parts = line.split(separator: "\u{0}", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2, let seconds = TimeInterval(parts[0]) else { return nil }
+        return LastCommit(subject: String(parts[1]), date: Date(timeIntervalSince1970: seconds))
+    }
+}
+
+/// Finds git repositories directly inside a folder, most recently changed first.
+enum RepoScanner {
+    static let limit = 8
+
+    static func repos(in root: URL) -> [URL] {
+        let fileManager = FileManager.default
+        guard let children = try? fileManager.contentsOfDirectory(
+            at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+        ) else { return [] }
+        let repos: [(url: URL, changed: Date)] = children.compactMap { folder in
+            let git = folder.appendingPathComponent(".git")
+            guard fileManager.fileExists(atPath: git.path) else { return nil }
+            return (folder, lastChange(of: git))
+        }
+        return repos.sorted { $0.changed > $1.changed }.prefix(limit).map(\.url)
+    }
+
+    /// The index changes on every stage, commit and checkout, so it tracks recent work.
+    private static func lastChange(of git: URL) -> Date {
+        let candidates = ["index", "HEAD", ""].map { git.appendingPathComponent($0).path }
+        for path in candidates {
+            if let date = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date {
+                return date
+            }
+        }
+        return .distantPast
+    }
+}
+
+/// Two taps to stop a process: the first arms the row, a second within `window` confirms.
+struct StopConfirmation {
+    static let window: TimeInterval = 3
+
+    private var armed: (id: String, at: Date)?
+
+    func isArmed(_ id: String, now: Date) -> Bool {
+        guard let armed else { return false }
+        return armed.id == id && now.timeIntervalSince(armed.at) <= Self.window
+    }
+
+    /// Returns true when this tap confirms the stop.
+    mutating func tap(_ id: String, now: Date) -> Bool {
+        if isArmed(id, now: now) {
+            armed = nil
+            return true
+        }
+        armed = (id, now)
+        return false
+    }
+}
+
+enum PortStopper {
+    /// Checked right before stopping, in case the process exited and its pid was reused.
+    static func isStillListening(_ target: ListeningPort, in current: [ListeningPort]) -> Bool {
+        current.contains { $0.pid == target.pid && $0.port == target.port }
+    }
+}

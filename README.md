@@ -18,6 +18,10 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   - Calendar: a month view (pick any day to see its events; dots mark days with events)
     and the day's agenda, with reminders for today.
   - Tools: colour picker, keep awake, quick notes, and a full-size JSON formatter.
+  - Dev: listening TCP ports (click to open `localhost:PORT`; Stop asks for a second click,
+    then sends SIGTERM to your own processes) and the git repositories in a folder
+    (default `~/Dev`, set in Settings): branch, changed files, commits to push/pull, last
+    commit, with Fetch, Terminal and Finder buttons. It only refreshes while the tab is open.
 - Displays without a hardware notch get a 190 pt fake notch.
 
 ## Requirements
@@ -103,6 +107,11 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - If another app already uses ⌃⌥N, Settings says so; the notch still opens by hover, click
   and swipe.
 - Outlook/ICS calendars are not supported.
+- The Dev tab runs `lsof` and `git` directly (no shell). git runs with
+  `core.fsmonitor=false` so a repository's config can't make a status check run a program,
+  and with `GIT_TERMINAL_PROMPT=0` so it never waits for a password. Fetch still uses the
+  repository's own remote, SSH and credential settings, like running `git fetch` yourself.
+- Only repositories directly inside the Dev folder are listed (the 8 most recently changed).
 - The Join button only appears for https links to Zoom, Google Meet, Microsoft Teams or
   Webex (taken from the event's URL, location or notes). Other links are ignored on purpose:
   invitations can come from anyone.

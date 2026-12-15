@@ -19,6 +19,8 @@ struct TabContentView: View {
                 IslandTabView(environment: environment)
             case .calendar:
                 CalendarTabView(service: environment.calendar)
+            case .dev:
+                DevTabView(service: environment.dev)
             case .tools:
                 ToolsTabView(
                     model: model,

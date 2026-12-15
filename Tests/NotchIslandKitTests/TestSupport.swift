@@ -2,6 +2,7 @@
 // cross-import overlay that the Command Line Tools toolchain does not ship.
 import AppKit
 import Foundation
+@testable import NotchIslandKit
 
 func makeTemporaryDirectory() -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -97,4 +98,32 @@ func isPNG(_ data: Data?) -> Bool {
 
 func longText(_ count: Int) -> String {
     String(repeating: "a", count: count)
+}
+
+/// A folder that looks like a git repository, last touched `secondsAgo` before now.
+@discardableResult
+func makeRepo(named name: String, in directory: URL, touchedSecondsAgo secondsAgo: Double) -> URL {
+    let repo = directory.appendingPathComponent(name, isDirectory: true)
+    let git = repo.appendingPathComponent(".git", isDirectory: true)
+    try! FileManager.default.createDirectory(at: git, withIntermediateDirectories: true)
+    let index = git.appendingPathComponent("index")
+    FileManager.default.createFile(atPath: index.path, contents: Data())
+    try! FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-secondsAgo)], ofItemAtPath: index.path)
+    return repo
+}
+
+func makeFolder(named name: String, in directory: URL) {
+    try! FileManager.default.createDirectory(at: directory.appendingPathComponent(name), withIntermediateDirectories: true)
+}
+
+func currentUserID() -> UInt32 {
+    getuid()
+}
+
+func environmentValue(_ key: String, in command: Command) -> String? {
+    command.environment?[key]
+}
+
+func unixDate(_ seconds: Double) -> Date {
+    Date(timeIntervalSince1970: seconds)
 }
