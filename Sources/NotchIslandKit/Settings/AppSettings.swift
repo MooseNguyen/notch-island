@@ -18,6 +18,7 @@ final class AppSettings: ObservableObject {
         static let knownTabs = "knownTabs"
         static let devFolder = "devFolder"
         static let showOnAllDisplays = "showOnAllDisplays"
+        static let pinnedShortcuts = "pinnedShortcuts"
     }
 
     private let defaults: UserDefaults
@@ -39,6 +40,8 @@ final class AppSettings: ObservableObject {
     @Published var devFolder: String { didSet { defaults.set(devFolder, forKey: Key.devFolder) } }
     /// A notch on every display, or only on the notched (else primary) one.
     @Published var showOnAllDisplays: Bool { didSet { defaults.set(showOnAllDisplays, forKey: Key.showOnAllDisplays) } }
+    /// Identifiers of the shortcuts pinned in the Tools tab (at most `ShortcutPins.limit`).
+    @Published var pinnedShortcuts: [String] { didSet { defaults.set(pinnedShortcuts, forKey: Key.pinnedShortcuts) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -64,6 +67,7 @@ final class AppSettings: ObservableObject {
         batteryAlertPercent = min(50, max(10, defaults.object(forKey: Key.batteryAlertPercent) as? Int ?? 20))
         devFolder = defaults.string(forKey: Key.devFolder) ?? NSHomeDirectory() + "/Dev"
         showOnAllDisplays = defaults.object(forKey: Key.showOnAllDisplays) as? Bool ?? true
+        pinnedShortcuts = Array((defaults.stringArray(forKey: Key.pinnedShortcuts) ?? []).prefix(ShortcutPins.limit))
     }
 
     static func clampedMinutes(_ value: Int?, fallback: Int) -> Int {

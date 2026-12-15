@@ -24,7 +24,7 @@ struct IslandTabView: View {
     @ViewBuilder private func card(for kind: IslandWidgetKind) -> some View {
         switch kind {
         case .battery: MacCard(power: environment.power, bluetooth: environment.bluetooth)
-        case .worldClock: WorldClockCard(settings: environment.settings)
+        case .worldClock: WorldClockCard(settings: environment.settings, weather: environment.weather)
         case .today:
             TodayCard(
                 pomodoro: environment.pomodoro,
@@ -112,11 +112,80 @@ private struct MacCard: View {
     }
 }
 
+/// Clock & Weather: the weather where you are on top, the local time and one other city below.
+/// Icon, temperature, condition (or when it was last updated) and today's high/low; or what
+/// is missing to show them.
+private struct WeatherLine: View {
+    @ObservedObject var weather: WeatherService
+
+    var body: some View {
+        Group {
+            if let report = weather.report {
+                reportLine(report)
+            } else if weather.access == .denied {
+                Button(action: weather.openLocationSettings) {
+                    Label("Allow location…", systemImage: "location.slash")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.orange)
+                .help("Weather uses your approximate location")
+            } else {
+                Label(weather.lastRefreshFailed ? "Weather unavailable" : "Loading weather…", systemImage: "cloud")
+                    .foregroundStyle(Theme.secondaryText)
+            }
+        }
+        .font(.system(size: 10, weight: .semibold))
+        .lineLimit(1)
+        .frame(height: 20)
+    }
+
+    private func reportLine(_ report: WeatherReport) -> some View {
+        let fahrenheit = WeatherFormat.prefersFahrenheit
+        let detail = weather.lastRefreshFailed
+            ? WeatherFormat.updated(at: report.fetchedAt)
+            : WeatherCondition.label(code: report.code)
+        let highLow = WeatherFormat.highLow(high: report.high, low: report.low, fahrenheit: fahrenheit)
+        return HStack(spacing: 5) {
+            Image(systemName: WeatherCondition.symbol(code: report.code, isDay: report.isDay))
+                .symbolRenderingMode(.multicolor)
+                .font(.system(size: 14))
+            Text(WeatherFormat.temperature(report.temperature, fahrenheit: fahrenheit))
+                .font(.system(size: 15, weight: .bold, design: .rounded))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    Text(detail).foregroundStyle(Theme.secondaryText)
+                    Spacer(minLength: 2)
+                    if let highLow { Text(highLow).foregroundStyle(Theme.secondaryText) }
+                }
+                HStack(spacing: 5) {
+                    Spacer(minLength: 2)
+                    if let highLow { Text(highLow).foregroundStyle(Theme.secondaryText) }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Weather")
+        .accessibilityValue([WeatherFormat.temperature(report.temperature, fahrenheit: fahrenheit), detail, highLow].compactMap { $0 }.joined(separator: ", "))
+        .help(WeatherCondition.label(code: report.code) + " · " + WeatherFormat.updated(at: report.fetchedAt))
+    }
+}
+
 private struct WorldClockCard: View {
     @ObservedObject var settings: AppSettings
+    let weather: WeatherService
 
     var body: some View {
         Card {
+            VStack(alignment: .leading, spacing: 8) {
+                WeatherLine(weather: weather)
+                clocks
+            }
+        }
+        .onAppear { weather.setVisible(true) }
+        .onDisappear { weather.setVisible(false) }
+    }
+
+    private var clocks: some View {
             TimelineView(.everyMinute) { context in
                 let local = TimeZone.current
                 HStack(spacing: 8) {
@@ -141,7 +210,6 @@ private struct WorldClockCard: View {
                     }
                 }
             }
-        }
     }
 
     private func column(city: String, time: Date, zone: TimeZone, day: String, detail: String, detailColor: Color) -> some View {

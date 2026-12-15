@@ -30,6 +30,7 @@ struct TabContentView: View {
                     keepAwake: environment.keepAwake,
                     notes: environment.quickNotes,
                     drafts: environment.toolDrafts,
+                    shortcuts: environment.shortcuts,
                     onSettings: onSettings
                 )
             }

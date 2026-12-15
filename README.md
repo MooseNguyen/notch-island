@@ -18,7 +18,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     Bluetooth devices and their batteries (left/right/case for earbuds), a mirror (your
     camera, flipped; it turns on only when you click Show Camera and off when you click it
     or the notch closes), a Dev summary (the first four listening ports and the most
-    recently changed repository), world clock (local + one other city), today's
+    recently changed repository), Clock & Weather (the weather where you are: icon,
+    temperature, condition and today's high/low; below it the local time and one other city), today's
     counts, Now Playing (cover, play/pause/skip and the sound output as a menu; click the
     song to open the Music tab), CPU/RAM and thermal level, next meeting countdown with a Join button for video calls.
   - Clipboard: searchable history cards; recording can be paused.
@@ -36,7 +37,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     shows "Break time" / "Back to focus" and plays a sound (the sound can be turned off).
   - Calendar: a month view (pick any day to see its events; dots mark days with events)
     and the day's agenda, with reminders for today.
-  - Tools: colour picker, keep awake, quick notes, and a full-size JSON formatter.
+  - Tools: colour picker, keep awake, quick notes, a full-size JSON formatter, and your
+    shortcuts from the Shortcuts app: pin up to four as buttons (click to run) and run, pin or
+    unpin any of them from the **All Shortcuts** menu.
   - Dev: listening TCP ports (click to open `localhost:PORT`; Stop asks for a second click,
     then sends SIGTERM to your own processes) and the git repositories in a folder
     (default `~/Dev`, set in Settings): branch, changed files, commits to push/pull, last
@@ -77,6 +80,15 @@ Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 | Downloads folder | First launch (download watcher) | Download-in-progress wing |
 | Automation (Spotify, Music) | Only if the media adapter is unavailable: the first time you use the play buttons, or the card or Music tab shows while a player is open | Play/pause/skip and cover art |
 | Camera | You press **Show Camera** on the Mirror card | Mirror card on the Island tab |
+| Location | The Clock & Weather card first shows (Island tab) | The weather where you are |
+
+Weather: while the Clock & Weather card is on screen, and at most every 30 minutes, the app
+asks for an approximate location (about 1 km), rounds it to two decimals and sends only
+that to [Open-Meteo](https://open-meteo.com) over https (no key, no cookies). This is the
+only request the app makes with your data; nothing about it is stored on disk.
+
+Shortcuts run through Apple's `/usr/bin/shortcuts`, by identifier, so a shortcut's name can
+never be read as an option. A shortcut may ask for its own permissions when it runs.
 
 No Accessibility or Screen Recording permission is needed: pointer tracking uses
 NSEvent global monitors and the hotkey uses Carbon `RegisterEventHotKey`.
@@ -91,7 +103,7 @@ Everything lives in `~/Library/Application Support/NotchIsland/`:
 - `tray/tray.json` — file bookmarks for the Tray.
 - `QuickNotes.md` — quick notes, one bullet per note.
 
-Settings are in `UserDefaults` (`dev.notchisland.app`). "Open at login" is stored by macOS
+Settings, including the identifiers of pinned shortcuts, are in `UserDefaults` (`dev.notchisland.app`). "Open at login" is stored by macOS
 (System Settings → General → Login Items), not by the app.
 
 ## Layout

@@ -70,7 +70,7 @@ enum NotchMetrics {
         case .calendar: size = CGSize(width: 800, height: 230)
         case .music: size = CGSize(width: 460, height: 320)
         case .dev: size = CGSize(width: 900, height: 320)
-        case .tools: size = jsonExpanded ? maxContentSize : CGSize(width: 860, height: 150)
+        case .tools: size = jsonExpanded ? maxContentSize : CGSize(width: 860, height: 190)
         }
         return CGSize(width: min(size.width, screenWidth - screenMargin), height: size.height)
     }

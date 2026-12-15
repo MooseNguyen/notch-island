@@ -7,6 +7,7 @@ struct ToolsTabView: View {
     @ObservedObject var keepAwake: KeepAwake
     let notes: QuickNoteStore
     @ObservedObject var drafts: ToolDrafts
+    let shortcuts: ShortcutsService
     let onSettings: () -> Void
 
     @State private var noteStatus: String?
@@ -20,7 +21,7 @@ struct ToolsTabView: View {
         }
     }
 
-    /// Tool buttons above the note, both as wide as each other; Save and the file button on the side.
+    /// Tool buttons and pinned shortcuts above the note, both as wide as each other; Save and the file button on the side.
     private var launcher: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(spacing: 8) {
@@ -33,6 +34,7 @@ struct ToolsTabView: View {
                         .help("Format or minify JSON")
                     toolButton("Settings", symbol: "gearshape.fill", action: onSettings)
                 }
+                ShortcutsRow(shortcuts: shortcuts)
                 PlaceholderEditor(text: $drafts.note, placeholder: "Quick note, saved to a text file")
             }
             VStack(spacing: 8) {

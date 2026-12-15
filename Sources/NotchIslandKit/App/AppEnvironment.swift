@@ -18,6 +18,8 @@ final class AppEnvironment {
     let dev: DevService
     let bluetooth = BluetoothService()
     let camera = CameraService()
+    let weather = WeatherService()
+    let shortcuts: ShortcutsService
     let airDrop: AirDropSender
     let nowPlaying: NowPlayingService
     /// False when another app already owns the toggle shortcut.
@@ -38,6 +40,7 @@ final class AppEnvironment {
         dev = DevService(settings: settings)
         airDrop = AirDropSender(activities: activities)
         nowPlaying = NowPlayingService(activities: activities)
+        shortcuts = ShortcutsService(settings: settings)
     }
 
     func startServices() {
