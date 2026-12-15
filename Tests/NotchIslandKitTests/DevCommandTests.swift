@@ -28,6 +28,14 @@ struct DevCommandTests {
         #expect(result == "$(whoami) ; hi\n")
     }
 
+    /// Many commands at once must not starve the threads that read their output.
+    @Test func manyCommandsAtOnceAllReturnTheirOutput() {
+        let results = runConcurrently(80) { index in
+            CommandRunner.run(Command(executable: "/bin/echo", arguments: [String(index)], timeout: 10))
+        }
+        #expect(results.enumerated().allSatisfy { $0.element == String($0.offset) + "\n" })
+    }
+
     @Test func timesOut() {
         #expect(CommandRunner.run(Command(executable: "/bin/sleep", arguments: ["5"], timeout: 0.3)) == nil)
     }

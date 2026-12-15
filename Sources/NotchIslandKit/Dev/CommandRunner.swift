@@ -40,10 +40,14 @@ enum CommandRunner {
             return nil
         }
         if command.capturesOutput {
-            DispatchQueue.global(qos: .utility).async {
+            // A thread of its own: a blocking read on GCD's shared pool can wait behind other
+            // blocked work (many commands at once) and miss the deadline below.
+            let reader = Thread {
                 output.data = pipe.fileHandleForReading.readDataToEndOfFile()
                 readDone.signal()
             }
+            reader.qualityOfService = .utility
+            reader.start()
         } else {
             readDone.signal()
         }

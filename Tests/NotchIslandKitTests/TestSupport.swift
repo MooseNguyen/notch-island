@@ -224,3 +224,21 @@ func minutesBetween(_ start: Date, _ end: Date) -> Int {
 func locale(_ identifier: String) -> Locale {
     Locale(identifier: identifier)
 }
+
+/// Runs `work` `count` times at once on the shared global queue (as busy test runs and
+/// background services do) and returns the results in order.
+func runConcurrently(_ count: Int, _ work: @escaping (Int) -> String?) -> [String?] {
+    var results = [String?](repeating: nil, count: count)
+    let lock = NSLock()
+    let group = DispatchGroup()
+    for index in 0..<count {
+        DispatchQueue.global(qos: .utility).async(group: group) {
+            let value = work(index)
+            lock.lock()
+            results[index] = value
+            lock.unlock()
+        }
+    }
+    group.wait()
+    return results
+}
