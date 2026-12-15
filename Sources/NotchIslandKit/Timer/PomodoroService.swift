@@ -53,10 +53,24 @@ final class PomodoroService: ObservableObject {
         publishActivity()
     }
 
+    func pause() {
+        now = Date()
+        state.pause(now: now)
+        stopTimer()
+        publishActivity()
+    }
+
+    func resume() {
+        now = Date()
+        state.resume(now: now)
+        startTimer()
+        publishActivity()
+    }
+
     func skip() {
         now = Date()
         state.skip(now: now)
-        if state.phase == .idle { stopTimer() }
+        if state.phase == .idle { stopTimer() } else { startTimer() }
         publishActivity()
     }
 
@@ -90,7 +104,7 @@ final class PomodoroService: ObservableObject {
         case .idle:
             activities.clear(kindOf: .pomodoro(isFocus: true, remaining: 0))
         case .focus, .rest:
-            activities.post(.pomodoro(isFocus: state.phase == .focus, remaining: remaining))
+            activities.post(.pomodoro(isFocus: state.phase == .focus, remaining: remaining, paused: state.isPaused))
         }
     }
 }

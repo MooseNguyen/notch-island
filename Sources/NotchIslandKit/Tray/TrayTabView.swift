@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct TrayTabView: View {
     @ObservedObject var store: TrayStore
+    let airDrop: AirDropSender
 
     var body: some View {
         if store.items.isEmpty {
@@ -14,7 +15,7 @@ struct TrayTabView: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 112), spacing: 8)], spacing: 8) {
                         ForEach(store.items) { item in
-                            TrayCard(item: item) { store.remove(item) }
+                            TrayCard(item: item, onAirDrop: { airDrop.send([item.url]) }) { store.remove(item) }
                         }
                     }
                 }
@@ -24,6 +25,14 @@ struct TrayTabView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.secondaryText)
                     Spacer()
+                    Button {
+                        airDrop.send(store.items.map(\.url))
+                    } label: {
+                        Label("AirDrop All", systemImage: "paperplane")
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .bold))
+                    .help("Send every file in the tray with AirDrop")
                     Button("Clear All", action: store.clear)
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .bold))
@@ -36,6 +45,7 @@ struct TrayTabView: View {
 
 private struct TrayCard: View {
     let item: TrayItem
+    let onAirDrop: () -> Void
     let onRemove: () -> Void
     @State private var hovering = false
     @State private var thumbnail: NSImage?
@@ -66,6 +76,13 @@ private struct TrayCard: View {
                     .padding(2)
             }
         }
+        .overlay(alignment: .topLeading) {
+            if hovering {
+                IconButton(symbol: "paperplane.circle.fill", label: "Send with AirDrop", size: 14, action: onAirDrop)
+                    .foregroundStyle(.white)
+                    .padding(2)
+            }
+        }
         .onHover { hovering = $0 }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
         .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
@@ -75,6 +92,7 @@ private struct TrayCard: View {
         .accessibilityLabel(item.name)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: "Open") { NSWorkspace.shared.open(item.url) }
+        .accessibilityAction(named: "Send with AirDrop", onAirDrop)
         .accessibilityAction(named: "Remove from tray", onRemove)
     }
 

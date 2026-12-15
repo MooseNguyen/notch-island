@@ -32,7 +32,7 @@ struct IslandTabView: View {
                 tray: environment.tray,
                 calendar: environment.calendar
             )
-        case .audioOutput: OutputCard(audio: environment.audioOutput)
+        case .nowPlaying: NowPlayingCard(nowPlaying: environment.nowPlaying, audio: environment.audioOutput)
         case .system: SystemCard(stats: environment.systemStats)
         case .nextMeeting: NextMeetingCard(calendar: environment.calendar)
         case .mirror: MirrorCard(camera: environment.camera)
@@ -192,53 +192,6 @@ private struct TodayCard: View {
         }
         .font(.system(size: 11, weight: .medium))
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct OutputCard: View {
-    @ObservedObject var audio: AudioOutputService
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 6) {
-                CardTitle(text: "Output", symbol: "hifispeaker.fill")
-                if audio.devices.isEmpty {
-                    Text("No output devices").font(.system(size: 11)).foregroundStyle(Theme.secondaryText)
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(audio.devices) { device in
-                            deviceRow(device)
-                        }
-                    }
-                }
-                .scrollIndicators(.never)
-            }
-        }
-    }
-
-    private func deviceRow(_ device: AudioDevice) -> some View {
-        let selected = device.id == audio.currentID
-        return Button {
-            audio.select(device)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "laptopcomputer")
-                    .foregroundStyle(selected ? .green : Theme.secondaryText)
-                Text(device.name).lineLimit(1)
-                Spacer(minLength: 0)
-                if selected {
-                    Image(systemName: "checkmark").foregroundStyle(.green)
-                }
-            }
-            .font(.system(size: 11, weight: .semibold))
-            .padding(.horizontal, 10)
-            .frame(height: 24)
-            .background(Capsule().fill(selected ? Color.green.opacity(0.22) : Color.clear))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

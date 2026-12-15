@@ -3,8 +3,14 @@
 A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" style dock.
 
 - **Closed:** a black pill around the notch. Its wings show the volume/brightness HUD or
-  a live activity (copy/screenshot, charger plugged, meeting soon, Pomodoro, download in
-  progress: a percentage for Safari, the size so far for other browsers). Two eyes that follow the pointer sit in a small band under the notch.
+  a live activity (copy/screenshot, files sent with AirDrop, download in progress or done,
+  Pomodoro, low battery or fully charged, charger plugged, meeting soon, music playing with
+  its cover). Downloads show a percentage for Safari and the size so far for other browsers.
+  A small face that follows the pointer sits in a band under the notch and reacts to these
+  events: surprised on a capture, a wink when files are sent or a download finishes, a hop
+  when focus ends, a squint when the break ends, droopy when a battery is low, green while
+  charging, wide eyes a couple of minutes before a meeting, a nod while music plays and a
+  sideways look while the timer is paused.
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
   centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
@@ -13,11 +19,14 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     camera, flipped; it turns on only when you click Show Camera and off when you click it
     or the notch closes), a Dev summary (the first four listening ports and the most
     recently changed repository), world clock (local + one other city), today's
-    counts, audio output, CPU/RAM and thermal level, next meeting countdown with a Join button for video calls.
+    counts, Now Playing for Spotify and Music (cover, play/pause/skip, and the sound output
+    as a menu), CPU/RAM and thermal level, next meeting countdown with a Join button for video calls.
   - Clipboard: searchable history cards; recording can be paused.
   - Tray: parked files with Quick Look previews; new screenshots are added automatically
-    (can be turned off in Settings).
-  - Timer: Pomodoro with Focus/Break and a session counter. When a phase runs out the notch
+    (can be turned off in Settings). Send one file or all of them with AirDrop. While you
+    drag files over the open notch it splits in two: drop on the left to keep them in the
+    Tray, on the right to AirDrop them.
+  - Timer: Pomodoro with Focus/Break, Pause/Resume and a session counter. When a phase runs out the notch
     shows "Break time" / "Back to focus" and plays a sound (the sound can be turned off).
   - Calendar: a month view (pick any day to see its events; dots mark days with events)
     and the day's agenda, with reminders for today.
@@ -56,6 +65,7 @@ Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 |---|---|---|
 | Calendars / Reminders | You press **Allow Access** in the Calendar tab | Today's agenda, meeting wing |
 | Downloads folder | First launch (download watcher) | Download-in-progress wing |
+| Automation (Spotify, Music) | The first time you use the Now Playing card's buttons, or the card shows while a player is open | Play/pause/skip and cover art |
 | Camera | You press **Show Camera** on the Mirror card | Mirror card on the Island tab |
 
 No Accessibility or Screen Recording permission is needed: pointer tracking uses
@@ -114,6 +124,18 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - Bluetooth batteries come from `system_profiler` (no Bluetooth permission needed), read
   once a minute while the Island tab is showing. Devices that don't report a battery show
   their name only.
+- Battery alerts: the Mac warns at the level set in Settings (20 % by default) and at 10 %,
+  and once when it finishes charging; Bluetooth devices warn at the same level. Each warns
+  once until the battery is 5 % above the level again. While alerts are on, Bluetooth
+  batteries are read every 5 minutes in the background.
+- Now Playing knows the song from Spotify's and Music's own notifications, which need no
+  permission. Buttons and covers use Apple Events, which macOS asks about once per player;
+  they only go to a player that is already open, so the app never launches one. Spotify
+  covers are downloaded from Spotify's image servers (`*.scdn.co`, https, at most 2 MB).
+  Players in a browser (YouTube, SoundCloud…) are not shown: macOS 15.4 closed the shared
+  "now playing" source to other apps.
+- The face can't react to other apps' notifications (Messages, Slack…): reading them would
+  need Full Disk Access and an undocumented database.
 - Download percentages need the expected size, which only Safari records (in the
   `.download` bundle's Info.plist). Chrome, Arc, Edge and Firefox show the size so far.
 - If another app already uses ⌃⌥N, Settings says so; the notch still opens by hover, click

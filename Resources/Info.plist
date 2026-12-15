@@ -22,6 +22,8 @@
 	<true/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>NotchIsland shows today's events and upcoming meetings in the notch.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>NotchIsland controls Spotify and Music (play, pause, skip) and shows the cover of the song that is playing.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>The Mirror tab shows your camera so you can check yourself before a call. The camera is on only while that tab is open.</string>
 	<key>NSDesktopFolderUsageDescription</key>

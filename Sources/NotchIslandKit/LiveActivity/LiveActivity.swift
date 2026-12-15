@@ -20,30 +20,41 @@ extension Pomodoro.Transition {
 /// Something shown in the wings of the closed notch.
 enum LiveActivity: Equatable {
     case capture(CaptureKind)
+    /// Files just went out with AirDrop.
+    case shared(count: Int)
+    /// A browser download just finished.
+    case downloaded(name: String)
     /// A timer phase just ran out.
     case timerAlert(Pomodoro.Transition)
+    case batteryAlert(BatteryAlert)
     case power(charging: Bool, percent: Int)
     case meeting(title: String, startsIn: TimeInterval)
-    case pomodoro(isFocus: Bool, remaining: TimeInterval)
+    case pomodoro(isFocus: Bool, remaining: TimeInterval, paused: Bool = false)
     /// `fraction` is known only for Safari downloads.
     case download(name: String, bytes: Int64, fraction: Double? = nil)
+    /// Music playing in Spotify or Music; the quietest activity.
+    case nowPlaying(isPlaying: Bool)
 
     /// Lower wins.
     var priority: Int {
         switch self {
         case .capture: return 0
-        case .timerAlert: return 1
-        case .power: return 2
-        case .meeting: return 3
-        case .pomodoro: return 4
-        case .download: return 5
+        case .shared: return 1
+        case .downloaded: return 2
+        case .timerAlert: return 3
+        case .batteryAlert: return 4
+        case .power: return 5
+        case .meeting: return 6
+        case .pomodoro: return 7
+        case .download: return 8
+        case .nowPlaying: return 9
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
         switch self {
-        case .capture, .timerAlert: return true
+        case .capture, .shared, .timerAlert, .batteryAlert: return true
         default: return false
         }
     }
@@ -55,13 +66,6 @@ enum LiveActivity: Equatable {
 enum LiveActivityResolver {
     static func resolve(_ candidates: [LiveActivity]) -> LiveActivity? {
         candidates.min { $0.priority < $1.priority }
-    }
-}
-
-extension LiveActivity {
-    var isCapture: Bool {
-        if case .capture = self { return true }
-        return false
     }
 }
 

@@ -78,6 +78,9 @@ final class BluetoothService: ObservableObject {
     static let refreshInterval: TimeInterval = 60
 
     private var timer: Timer?
+    private var backgroundTimer: Timer?
+    /// Slow reads for battery alerts while the Island tab is closed.
+    static let backgroundInterval: TimeInterval = 300
     private var inFlight = false
 
     private var viewers = ViewerCount()
@@ -96,8 +99,18 @@ final class BluetoothService: ObservableObject {
         timer?.tolerance = 5
     }
 
+    func setBackgroundPolling(_ enabled: Bool) {
+        backgroundTimer?.invalidate()
+        backgroundTimer = nil
+        guard enabled else { return }
+        refresh()
+        backgroundTimer = Timer.scheduledTimer(withTimeInterval: Self.backgroundInterval, repeats: true) { [weak self] _ in self?.refresh() }
+        backgroundTimer?.tolerance = 30
+    }
+
     deinit {
         timer?.invalidate()
+        backgroundTimer?.invalidate()
     }
 
     private func refresh() {

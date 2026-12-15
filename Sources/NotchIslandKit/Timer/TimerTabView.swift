@@ -53,7 +53,12 @@ struct TimerTabView: View {
                             startMode == .rest ? service.startBreak() : service.start()
                         }
                     } else {
-                        PillButton(title: "Stop", symbol: "stop.fill", tint: Theme.action, action: service.stop)
+                        if service.state.isPaused {
+                            PillButton(title: "Resume", symbol: "play.fill", tint: Theme.action, action: service.resume)
+                        } else {
+                            PillButton(title: "Pause", symbol: "pause.fill", tint: Theme.action, action: service.pause)
+                        }
+                        CircleButton(symbol: "stop.fill", label: "Stop timer", action: service.stop)
                     }
                     CircleButton(symbol: "arrow.counterclockwise", label: "Reset timer and sessions", action: service.reset)
                     CircleButton(symbol: "forward.end.fill", label: service.state.phase == .rest ? "End break" : "Skip to break", action: service.skip)

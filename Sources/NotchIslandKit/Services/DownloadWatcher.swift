@@ -20,6 +20,15 @@ enum DownloadScan {
     static func displayName(_ partialName: String) -> String {
         (partialName as NSString).deletingPathExtension
     }
+
+    /// The finished file a partial download turned into, if it is there (a cancelled
+    /// download leaves nothing behind).
+    static func finishedName(for partialName: String, in names: [String]) -> String? {
+        let name = displayName(partialName)
+        return names.contains(name) ? name : nil
+    }
+
+    static let doneDisplaySeconds: TimeInterval = 2.4
 }
 
 /// Safari keeps an Info.plist inside each `.download` bundle with the bytes received and the
@@ -46,6 +55,7 @@ final class DownloadWatcher {
     private var source: DispatchSourceFileSystemObject?
     private var pollTimer: Timer?
     private var shownExample: LiveActivity?
+    private var shownPartialName: String?
 
     static let pollInterval: TimeInterval = 1
 
@@ -84,9 +94,14 @@ final class DownloadWatcher {
         guard let newest = partial.max(by: { $0.2 < $1.2 }) else {
             stopPolling()
             if let shownExample { activities.clear(kindOf: shownExample) }
+            if let shownPartialName, let finished = DownloadScan.finishedName(for: shownPartialName, in: names) {
+                activities.post(.downloaded(name: finished), duration: DownloadScan.doneDisplaySeconds)
+            }
             shownExample = nil
+            shownPartialName = nil
             return
         }
+        shownPartialName = newest.0
         let url = directory.appendingPathComponent(newest.0)
         let fraction = url.pathExtension.lowercased() == "download" ? SafariDownload.fraction(of: url) : nil
         let activity = LiveActivity.download(name: DownloadScan.displayName(newest.0), bytes: newest.1, fraction: fraction)

@@ -5,6 +5,8 @@ struct ActivityWings: View {
     let activity: LiveActivity
     let notchWidth: CGFloat
     let wingWidth: CGFloat
+    /// Cover art of the playing song, for the Now Playing wing.
+    var artwork: NSImage?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -30,14 +32,47 @@ struct ActivityWings: View {
             Image(systemName: transition == .focusEnded ? "cup.and.saucer.fill" : "brain.head.profile")
                 .foregroundStyle(transition == .focusEnded ? .green : .red)
                 .symbolEffect(.bounce, value: activity)
+        case .nowPlaying:
+            if let artwork {
+                Image(nsImage: artwork)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 20, height: 20)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            } else {
+                Image(systemName: "music.note").foregroundStyle(.pink)
+            }
+        case .downloaded:
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .symbolEffect(.bounce, value: activity)
+        case .shared:
+            Image(systemName: "paperplane.fill")
+                .foregroundStyle(.cyan)
+                .symbolEffect(.bounce, value: activity)
+        case .batteryAlert(let alert):
+            switch alert {
+            case .macFull:
+                Image(systemName: "battery.100percent.bolt").foregroundStyle(.green)
+            case .macLow:
+                Image(systemName: "battery.25percent").foregroundStyle(.red)
+                    .symbolEffect(.pulse)
+            case .deviceLow:
+                Image(systemName: "headphones").foregroundStyle(.orange)
+                    .symbolEffect(.pulse)
+            }
         case .power(let charging, _):
             Image(systemName: charging ? "bolt.fill" : "powerplug")
                 .foregroundStyle(charging ? .green : .white.opacity(0.7))
         case .meeting:
             Image(systemName: "calendar").foregroundStyle(.orange)
-        case .pomodoro(let isFocus, _):
-            Image(systemName: isFocus ? "brain.head.profile" : "cup.and.saucer.fill")
-                .foregroundStyle(isFocus ? .red : .green)
+        case .pomodoro(let isFocus, _, let paused):
+            if paused {
+                Image(systemName: "pause.circle.fill").foregroundStyle(.yellow)
+            } else {
+                Image(systemName: isFocus ? "brain.head.profile" : "cup.and.saucer.fill")
+                    .foregroundStyle(isFocus ? .red : .green)
+            }
         case .download:
             Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue)
         }
@@ -53,12 +88,25 @@ struct ActivityWings: View {
                 .foregroundStyle(transition == .focusEnded ? .green : .red)
                 .lineLimit(1)
                 .fixedSize()
+        case .nowPlaying(let isPlaying):
+            EqualizerBars(isPlaying: isPlaying)
+        case .downloaded:
+            Text("Done")
+        case .shared:
+            Text("Sent")
+        case .batteryAlert(let alert):
+            switch alert {
+            case .macFull: Text("Full")
+            case .macLow(let percent), .deviceLow(_, let percent): Text(verbatim: String(percent) + "%").monospacedDigit()
+            }
         case .power(_, let percent):
             Text("\(percent)%").monospacedDigit()
         case .meeting(_, let startsIn):
             Text(WingFormat.startsIn(startsIn)).monospacedDigit()
-        case .pomodoro(_, let remaining):
-            Text(WingFormat.clock(remaining)).monospacedDigit()
+        case .pomodoro(_, let remaining, let paused):
+            Text(WingFormat.clock(remaining))
+                .monospacedDigit()
+                .opacity(paused ? 0.6 : 1)
         case .download(_, let bytes, let fraction):
             Text(WingFormat.download(bytes: bytes, fraction: fraction))
                 .font(.system(size: 10, weight: .semibold))
@@ -83,5 +131,27 @@ enum WingFormat {
     /// "5m", or "now" once it has started.
     static func startsIn(_ seconds: TimeInterval) -> String {
         seconds <= 30 ? "now" : "\(Int((seconds / 60).rounded(.up)))m"
+    }
+}
+
+/// Four bars that bounce while music plays.
+struct EqualizerBars: View {
+    let isPlaying: Bool
+    private static let speeds: [Double] = [0.45, 0.32, 0.51, 0.38]
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: !isPlaying)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(Self.speeds.indices, id: \.self) { index in
+                    let phase = sin(time / Self.speeds[index] * .pi)
+                    Capsule()
+                        .fill(Color.pink)
+                        .frame(width: 2.5, height: isPlaying ? 5 + 7 * abs(phase) : 3)
+                }
+            }
+            .frame(height: 14)
+        }
+        .accessibilityLabel(isPlaying ? "Music playing" : "Music paused")
     }
 }

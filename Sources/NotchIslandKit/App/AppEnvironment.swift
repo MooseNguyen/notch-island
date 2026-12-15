@@ -18,11 +18,14 @@ final class AppEnvironment {
     let dev: DevService
     let bluetooth = BluetoothService()
     let camera = CameraService()
+    let airDrop: AirDropSender
+    let nowPlaying: NowPlayingService
     /// False when another app already owns the toggle shortcut.
     var hotKeyAvailable = true
     private lazy var settingsWindow = SettingsWindowController(settings: settings, hotKeyAvailable: { [unowned self] in self.hotKeyAvailable })
     private let screenshots = ScreenshotWatcher()
     private let downloads: DownloadWatcher
+    private var batteryAlerts: BatteryAlertService?
 
     init(settings: AppSettings = AppSettings()) {
         self.settings = settings
@@ -33,6 +36,8 @@ final class AppEnvironment {
         calendar = CalendarService(activities: activities)
         downloads = DownloadWatcher(activities: activities)
         dev = DevService(settings: settings)
+        airDrop = AirDropSender(activities: activities)
+        nowPlaying = NowPlayingService(activities: activities)
     }
 
     func startServices() {
@@ -41,6 +46,7 @@ final class AppEnvironment {
         clipboard.start()
         calendar.start()
         audioOutput.start()
+        nowPlaying.start()
         screenshots.onScreenshot { [weak self] url in
             guard let self else { return }
             if self.settings.screenshotsToTray { self.tray.add([url]) }
@@ -50,6 +56,7 @@ final class AppEnvironment {
         }
         screenshots.start()
         downloads.start()
+        batteryAlerts = BatteryAlertService(power: power, bluetooth: bluetooth, settings: settings, activities: activities)
     }
 
     func openSettings() {

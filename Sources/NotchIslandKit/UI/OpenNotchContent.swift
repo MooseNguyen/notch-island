@@ -9,6 +9,8 @@ struct OpenNotchContent: View {
     @ObservedObject private var settings: AppSettings
     @ObservedObject private var activities: LiveActivityCenter
     @State private var dropTargeted = false
+    @State private var dropZone: DropZone = .tray
+    @State private var dropWidth: CGFloat = 0
 
     init(model: NotchViewModel, environment: AppEnvironment, onSettings: @escaping () -> Void) {
         self.model = model
@@ -23,7 +25,7 @@ struct OpenNotchContent: View {
             header
                 .frame(height: model.notchSize.height)
             if settings.eyesEnabled {
-                IslandEyes(model: model, capturing: activities.current?.isCapture ?? false)
+                IslandEyes(model: model, activity: activities.current)
             } else {
                 Color.clear.frame(height: NotchMetrics.eyeBandHeight)
             }
@@ -36,31 +38,53 @@ struct OpenNotchContent: View {
                 .clipped()
         }
         .foregroundStyle(.white)
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { dropWidth = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, width in dropWidth = width }
+            }
+        }
         .overlay {
             if dropTargeted {
-                RoundedRectangle(cornerRadius: 22)
-                    .strokeBorder(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 2, dash: [6]))
-                    .padding(4)
+                DropZonesOverlay(highlighted: dropZone)
                     .allowsHitTesting(false)
             }
         }
-        .onDrop(of: [.fileURL], isTargeted: $dropTargeted, perform: acceptDrop)
+        .onDrop(of: [.fileURL], delegate: NotchDropDelegate(
+            targeted: $dropTargeted,
+            zone: $dropZone,
+            width: dropWidth,
+            onDrop: acceptDrop
+        ))
     }
 
-    /// Files dropped anywhere on the open notch go to the Tray.
-    private func acceptDrop(_ providers: [NSItemProvider]) -> Bool {
-        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
-        guard !fileProviders.isEmpty else { return false }
-        for provider in fileProviders {
+    /// The left half keeps the files in the Tray; the right half sends them with AirDrop.
+    private func acceptDrop(_ providers: [NSItemProvider], zone: DropZone) {
+        let group = DispatchGroup()
+        var urls: [URL] = []
+        let lock = NSLock()
+        for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            group.enter()
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                guard let url else { return }
-                DispatchQueue.main.async {
-                    environment.tray.add([url])
-                    model.select(.tray)
+                if let url {
+                    lock.lock()
+                    urls.append(url)
+                    lock.unlock()
                 }
+                group.leave()
             }
         }
-        return true
+        group.notify(queue: .main) {
+            guard !urls.isEmpty else { return }
+            switch zone {
+            case .tray:
+                environment.tray.add(urls)
+                model.select(.tray)
+            case .airDrop:
+                environment.airDrop.send(urls)
+            }
+        }
     }
 
     /// Lock and tab title on the left, settings on the right; the notch itself stays empty.

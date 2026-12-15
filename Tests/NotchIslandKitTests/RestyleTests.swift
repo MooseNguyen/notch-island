@@ -57,7 +57,7 @@ struct IslandRowsTests {
     @Test func twoEqualRowsOfFour() {
         #expect(IslandWidgetKind.rows == [
             [.battery, .worldClock, .nextMeeting, .mirror, .today],
-            [.dev, .system, .audioOutput],
+            [.dev, .system, .nowPlaying],
         ])
     }
 
@@ -71,7 +71,7 @@ struct IslandRowsTests {
 
     @Test func devCardIsTwoCardsWide() {
         #expect(IslandWidgetKind.dev.cardWidth == 2 * IslandWidgetKind.system.cardWidth + IslandWidgetKind.spacing)
-        #expect(IslandWidgetKind.system.cardWidth == IslandWidgetKind.audioOutput.cardWidth)
+        #expect(IslandWidgetKind.system.cardWidth == IslandWidgetKind.nowPlaying.cardWidth)
     }
 
     @Test func devCardShowsFourPorts() {

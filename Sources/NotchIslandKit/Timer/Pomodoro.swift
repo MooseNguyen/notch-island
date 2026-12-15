@@ -23,6 +23,10 @@ struct Pomodoro {
     private(set) var completedFocusSessions = 0
     /// Length of the running phase, kept so a settings change mid-phase doesn't skew progress.
     private(set) var phaseDuration: TimeInterval = 0
+    /// Time left when paused; nil while running or idle.
+    private(set) var pausedRemaining: TimeInterval?
+
+    var isPaused: Bool { pausedRemaining != nil }
 
     static let sessionsPerCycle = 4
 
@@ -32,6 +36,7 @@ struct Pomodoro {
     }
 
     mutating func start(now: Date) {
+        pausedRemaining = nil
         phase = .focus
         phaseDuration = TimeInterval(focusMinutes * 60)
         endsAt = now.addingTimeInterval(phaseDuration)
@@ -45,6 +50,20 @@ struct Pomodoro {
     mutating func stop() {
         phase = .idle
         endsAt = nil
+        pausedRemaining = nil
+    }
+
+    /// Freezes the running phase; `tick` does nothing until `resume`.
+    mutating func pause(now: Date) {
+        guard phase != .idle, !isPaused else { return }
+        pausedRemaining = remaining(now: now)
+        endsAt = nil
+    }
+
+    mutating func resume(now: Date) {
+        guard let pausedRemaining else { return }
+        endsAt = now.addingTimeInterval(pausedRemaining)
+        self.pausedRemaining = nil
     }
 
     /// Back to idle with the session count cleared.
@@ -74,6 +93,7 @@ struct Pomodoro {
     }
 
     func remaining(now: Date) -> TimeInterval {
+        if let pausedRemaining { return pausedRemaining }
         guard let endsAt else { return 0 }
         return max(0, endsAt.timeIntervalSince(now))
     }
@@ -96,6 +116,7 @@ struct Pomodoro {
     }
 
     private mutating func beginRest(from start: Date) {
+        pausedRemaining = nil
         phase = .rest
         phaseDuration = TimeInterval(breakMinutes * 60)
         endsAt = start.addingTimeInterval(phaseDuration)

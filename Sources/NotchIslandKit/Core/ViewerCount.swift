@@ -5,6 +5,8 @@ struct ViewerCount {
 
     private var count = 0
 
+    var isActive: Bool { count > 0 }
+
     mutating func set(_ visible: Bool) -> Change {
         if visible {
             count += 1

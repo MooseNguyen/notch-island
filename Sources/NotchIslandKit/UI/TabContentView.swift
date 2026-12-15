@@ -12,7 +12,7 @@ struct TabContentView: View {
             case .clipboard:
                 ClipboardTabView(service: environment.clipboard)
             case .tray:
-                TrayTabView(store: environment.tray)
+                TrayTabView(store: environment.tray, airDrop: environment.airDrop)
             case .timer:
                 TimerTabView(service: environment.pomodoro)
             case .island:

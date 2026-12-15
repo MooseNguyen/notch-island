@@ -53,6 +53,12 @@ struct SettingsView: View {
                 Toggle("Play a sound when a timer phase ends", isOn: $settings.timerSound)
             }
 
+            Section("Battery") {
+                Toggle("Warn when a battery runs low or the Mac is charged", isOn: $settings.batteryAlerts)
+                Stepper("Low battery at \(settings.batteryAlertPercent)%", value: $settings.batteryAlertPercent, in: 10...50, step: 5)
+                    .disabled(!settings.batteryAlerts)
+            }
+
             Section("Dev") {
                 LabeledContent("Repositories folder") {
                     HStack {

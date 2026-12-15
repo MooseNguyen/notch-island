@@ -13,6 +13,8 @@ final class AppSettings: ObservableObject {
         static let hudEnabled = "hudEnabled"
         static let screenshotsToTray = "screenshotsToTray"
         static let timerSound = "timerSound"
+        static let batteryAlerts = "batteryAlerts"
+        static let batteryAlertPercent = "batteryAlertPercent"
         static let knownTabs = "knownTabs"
         static let devFolder = "devFolder"
         static let showOnAllDisplays = "showOnAllDisplays"
@@ -30,6 +32,9 @@ final class AppSettings: ObservableObject {
     @Published var hudEnabled: Bool { didSet { defaults.set(hudEnabled, forKey: Key.hudEnabled) } }
     @Published var screenshotsToTray: Bool { didSet { defaults.set(screenshotsToTray, forKey: Key.screenshotsToTray) } }
     @Published var timerSound: Bool { didSet { defaults.set(timerSound, forKey: Key.timerSound) } }
+    @Published var batteryAlerts: Bool { didSet { defaults.set(batteryAlerts, forKey: Key.batteryAlerts) } }
+    /// Low-battery warning level for the Mac and Bluetooth devices; the Mac also warns at 10 %.
+    @Published var batteryAlertPercent: Int { didSet { defaults.set(batteryAlertPercent, forKey: Key.batteryAlertPercent) } }
     /// The folder the Dev tab scans for git repositories.
     @Published var devFolder: String { didSet { defaults.set(devFolder, forKey: Key.devFolder) } }
     /// A notch on every display, or only on the notched (else primary) one.
@@ -55,6 +60,8 @@ final class AppSettings: ObservableObject {
         hudEnabled = defaults.object(forKey: Key.hudEnabled) as? Bool ?? true
         screenshotsToTray = defaults.object(forKey: Key.screenshotsToTray) as? Bool ?? true
         timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
+        batteryAlerts = defaults.object(forKey: Key.batteryAlerts) as? Bool ?? true
+        batteryAlertPercent = min(50, max(10, defaults.object(forKey: Key.batteryAlertPercent) as? Int ?? 20))
         devFolder = defaults.string(forKey: Key.devFolder) ?? NSHomeDirectory() + "/Dev"
         showOnAllDisplays = defaults.object(forKey: Key.showOnAllDisplays) as? Bool ?? true
     }

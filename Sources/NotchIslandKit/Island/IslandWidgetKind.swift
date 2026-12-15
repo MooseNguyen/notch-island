@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Cards shown on the Island tab.
 enum IslandWidgetKind: String, CaseIterable, Identifiable {
-    case battery, worldClock, nextMeeting, mirror, today, dev, system, audioOutput
+    case battery, worldClock, nextMeeting, mirror, today, dev, system, nowPlaying
 
     var id: String { rawValue }
 
@@ -10,7 +10,7 @@ enum IslandWidgetKind: String, CaseIterable, Identifiable {
     /// 1000 pt Island tab inside its 14 pt side padding (972 pt).
     static let rows: [[IslandWidgetKind]] = [
         [.battery, .worldClock, .nextMeeting, .mirror, .today],
-        [.dev, .system, .audioOutput],
+        [.dev, .system, .nowPlaying],
     ]
     static let spacing: CGFloat = 8
     static let cardHeight: CGFloat = 141
@@ -20,7 +20,7 @@ enum IslandWidgetKind: String, CaseIterable, Identifiable {
     var cardWidth: CGFloat {
         switch self {
         case .battery, .worldClock, .nextMeeting, .mirror, .today: return 188
-        case .system, .audioOutput: return 237
+        case .system, .nowPlaying: return 237
         case .dev: return 482
         }
     }
