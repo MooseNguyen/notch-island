@@ -191,21 +191,11 @@ enum WingFormat {
 /// Four bars that bounce while music plays.
 struct EqualizerBars: View {
     let isPlaying: Bool
-    private static let speeds: [Double] = [0.45, 0.32, 0.51, 0.38]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 15, paused: !isPlaying)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(Self.speeds.indices, id: \.self) { index in
-                    let phase = sin(time / Self.speeds[index] * .pi)
-                    Capsule()
-                        .fill(Color.pink)
-                        .frame(width: 2.5, height: isPlaying ? 5 + 7 * abs(phase) : 3)
-                }
-            }
-            .frame(height: 14)
-        }
-        .accessibilityLabel(isPlaying ? "Music playing" : "Music paused")
+        EqualizerLayers(isPlaying: isPlaying)
+            .frame(width: EqualizerMotion.width, height: 14)
+            .accessibilityElement()
+            .accessibilityLabel(isPlaying ? "Music playing" : "Music paused")
     }
 }

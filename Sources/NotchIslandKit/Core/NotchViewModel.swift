@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Observation
 
 /// UI state of the notch, shared by the window controller and the SwiftUI views.
@@ -17,8 +18,10 @@ final class NotchViewModel {
     var screenWidth: CGFloat { screenFrame.width }
     /// Width of each wing beside the closed notch, reported by the closed view.
     var closedWingWidth: CGFloat = 0
-    /// Last pointer position in screen coordinates (drives the eyes).
-    var pointer: CGPoint = .zero
+    /// Where the eyes look. Set only when it changes, so the face redraws only then.
+    private(set) var gaze = EyeGaze.ahead
+    /// The second the pointer last moved in; changes at most once a second (the face's idle clock).
+    private(set) var pointerSecond = 0
 
     var contentSize: CGSize {
         NotchMetrics.contentSize(for: selectedTab, jsonExpanded: jsonExpanded, screenWidth: screenWidth)
@@ -36,6 +39,14 @@ final class NotchViewModel {
             width: notchSize.width + 2 * (closedWingWidth + earRadius),
             height: NotchMetrics.closedHeight(notchHeight: notchSize.height, eyesEnabled: eyesEnabled)
         )
+    }
+
+    /// Called for every pointer move anywhere on screen: only real changes reach the views.
+    func trackPointer(_ point: CGPoint, time: TimeInterval) {
+        let gaze = EyeGaze(pointer: point, screen: screenFrame, notchHeight: notchSize.height)
+        if gaze != self.gaze { self.gaze = gaze }
+        let second = Int(time)
+        if second != pointerSecond { pointerSecond = second }
     }
 
     func select(_ tab: DockTab) {

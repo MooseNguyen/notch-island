@@ -7,7 +7,6 @@ struct OpenNotchContent: View {
     let environment: AppEnvironment
     let onSettings: () -> Void
     @ObservedObject private var settings: AppSettings
-    @ObservedObject private var activities: LiveActivityCenter
     @State private var dropTargeted = false
     @State private var dropZone: DropZone = .tray
     @State private var dropWidth: CGFloat = 0
@@ -17,7 +16,6 @@ struct OpenNotchContent: View {
         self.environment = environment
         self.onSettings = onSettings
         _settings = ObservedObject(wrappedValue: environment.settings)
-        _activities = ObservedObject(wrappedValue: environment.activities)
     }
 
     var body: some View {
@@ -25,7 +23,7 @@ struct OpenNotchContent: View {
             header
                 .frame(height: model.notchSize.height)
             if settings.eyesEnabled {
-                IslandEyes(model: model, activity: activities.current)
+                ActivityEyes(model: model, activities: environment.activities)
             } else {
                 Color.clear.frame(height: NotchMetrics.eyeBandHeight)
             }

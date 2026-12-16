@@ -22,14 +22,6 @@ enum FaceMood: Equatable {
         return idleSeconds >= sleepAfter ? .sleepy : .neutral
     }
 
-    /// Bounces, nods or breathes on a loop.
-    var moves: Bool {
-        switch self {
-        case .celebrating, .grooving, .sleepy: return true
-        default: return false
-        }
-    }
-
     private static func reaction(to activity: LiveActivity) -> FaceMood? {
         switch activity {
         case .capture: return .surprised

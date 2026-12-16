@@ -10,6 +10,17 @@ import SwiftUI
 /// low, green when charging, wide eyes before a meeting, a nod while music plays, and a
 /// sideways look while the timer is paused.
 /// One slow task drives blinks, glances and the sleep check; nothing redraws on a timer otherwise.
+/// The eyes, reacting to the current live activity. Only this small view watches the
+/// activities, so a Pomodoro tick (every second) doesn't re-evaluate the whole open notch.
+struct ActivityEyes: View {
+    let model: NotchViewModel
+    @ObservedObject var activities: LiveActivityCenter
+
+    var body: some View {
+        IslandEyes(model: model, activity: activities.current)
+    }
+}
+
 struct IslandEyes: View {
     let model: NotchViewModel
     /// The live activity on the notch, if any.
@@ -18,11 +29,9 @@ struct IslandEyes: View {
     @State private var blinking = false
     @State private var glance: CGSize = .zero
     @State private var idleSeconds: TimeInterval = 0
-    @State private var breathing = false
 
-    private static let eyeSize = CGSize(width: 4, height: 5)
-    private static let gap: CGFloat = 9
-    private static let pupilTravel: CGFloat = 2.5
+    private static let eyeSize = EyeGaze.eyeSize
+    private static let gap = EyeGaze.gap
     private static let spring = Animation.spring(response: 0.3, dampingFraction: 0.6)
 
     /// Each mood has its own colour; the change animates with the expression.
@@ -45,6 +54,21 @@ struct IslandEyes: View {
     }
 
     var body: some View {
+        // Looping motion (asleep, celebrating, music) runs in Core Animation; see EyeLoopHost.
+        EyeLoopHost(loop: EyeLoop(mood: mood), content: face)
+            .frame(maxWidth: .infinity)
+            .frame(height: NotchMetrics.eyeBandHeight)
+            .accessibilityHidden(true)
+            .onChange(of: model.pointerSecond) { _, _ in
+                idleSeconds = 0
+                if glance != .zero { glance = .zero }
+            }
+            .task { await life() }
+    }
+
+    /// The face itself. It lives in its own hosting view, so animations are declared here:
+    /// transactions from this view don't reach it.
+    private var face: some View {
         HStack(spacing: 5) {
             Bracket(opensLeft: true, tint: tint)
             HStack(spacing: Self.gap) {
@@ -66,45 +90,13 @@ struct IslandEyes: View {
             .overlay(alignment: .bottom) { Mouth(mood: mood, tint: tint).offset(y: 6) }
             Bracket(opensLeft: false, tint: tint)
         }
-        // Looping motion: a slow rise and fall asleep, a hop when celebrating, a nod to music.
-        .offset(y: motionOffset)
-        .rotationEffect(.degrees(mood == .grooving && breathing ? 6 : mood == .grooving ? -6 : 0))
         .scaleEffect(mood == .surprised || mood == .alert ? 1.15 : 1)
         // A soft glow in the mood's colour, off while neutral.
         .shadow(color: mood == .neutral ? .clear : tint.opacity(0.8), radius: 3)
+        // Room for the glow and the nod, so the hosting view doesn't clip them.
+        .padding(4)
         .animation(Self.spring, value: mood)
-        .animation(motionAnimation, value: breathing)
-        .frame(maxWidth: .infinity)
-        .frame(height: NotchMetrics.eyeBandHeight)
-        .accessibilityHidden(true)
-        .onChange(of: mood) { _, mood in
-            breathing = false
-            // Start the loop on the next frame so it animates from rest.
-            if mood.moves { DispatchQueue.main.async { breathing = true } }
-        }
-        .onChange(of: model.pointer) { _, _ in
-            idleSeconds = 0
-            if glance != .zero { withAnimation(Self.spring) { glance = .zero } }
-        }
-        .task { await life() }
-    }
-
-    private var motionOffset: CGFloat {
-        guard breathing else { return 0 }
-        switch mood {
-        case .sleepy: return 1
-        case .celebrating: return -2.5
-        default: return 0
-        }
-    }
-
-    private var motionAnimation: Animation {
-        switch mood {
-        case .sleepy: return .easeInOut(duration: 1.6).repeatForever(autoreverses: true)
-        case .celebrating: return .easeOut(duration: 0.22).repeatForever(autoreverses: true)
-        case .grooving: return .easeInOut(duration: 0.42).repeatForever(autoreverses: true)
-        default: return .default
-        }
+        .animation(Self.spring, value: glance)
     }
 
     /// Blinks every few seconds; while the pointer rests, also glances around and counts idle time.
@@ -122,11 +114,9 @@ struct IslandEyes: View {
                 if Int.random(in: 0..<4) == 0 { await blink() }
             }
             if mood == .neutral, idleSeconds >= 3 {
-                withAnimation(Self.spring) {
-                    glance = Bool.random()
-                        ? .zero
-                        : CGSize(width: CGFloat.random(in: -2.5...2.5), height: CGFloat.random(in: -1.5...1.5))
-                }
+                glance = Bool.random()
+                    ? .zero
+                    : CGSize(width: CGFloat.random(in: -2.5...2.5), height: CGFloat.random(in: -1.5...1.5))
             }
         }
     }
@@ -143,15 +133,7 @@ struct IslandEyes: View {
         // Waiting on a paused timer: a steady look to the side.
         if mood == .waiting { return CGSize(width: 2.5, height: -1) }
         guard idleSeconds < 3 else { return glance }
-        let screen = model.screenFrame
-        // The band sits directly under the notch, centred on the screen, whether open or closed.
-        let eye = CGPoint(
-            x: screen.midX + side * (Self.eyeSize.width + Self.gap) / 2,
-            y: screen.maxY - model.notchSize.height - NotchMetrics.eyeBandHeight / 2
-        )
-        let vector = EyeMath.pupilOffset(eye: eye, pointer: model.pointer, maxRadius: Self.pupilTravel)
-        // Screen coordinates grow upward; SwiftUI's grow downward.
-        return CGSize(width: vector.dx, height: -vector.dy)
+        return side < 0 ? model.gaze.left : model.gaze.right
     }
 }
 

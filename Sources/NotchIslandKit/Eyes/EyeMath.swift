@@ -15,3 +15,38 @@ enum EyeMath {
         return CGVector(dx: dx / distance * length, dy: dy / distance * length)
     }
 }
+
+/// Where both pupils look, in SwiftUI coordinates (y grows downward), snapped to quarter
+/// points: most pointer moves don't change it, so the face isn't redrawn for them.
+struct EyeGaze: Equatable {
+    var left: CGSize
+    var right: CGSize
+
+    static let eyeSize = CGSize(width: 4, height: 5)
+    static let gap: CGFloat = 9
+    static let travel: CGFloat = 2.5
+    static let step: CGFloat = 0.25
+    static let ahead = EyeGaze(left: .zero, right: .zero)
+
+    init(left: CGSize, right: CGSize) {
+        self.left = left
+        self.right = right
+    }
+
+    /// The eye band sits right under the notch, centred on the screen, open or closed.
+    init(pointer: CGPoint, screen: CGRect, notchHeight: CGFloat) {
+        func look(side: CGFloat) -> CGSize {
+            let eye = CGPoint(
+                x: screen.midX + side * (Self.eyeSize.width + Self.gap) / 2,
+                y: screen.maxY - notchHeight - NotchMetrics.eyeBandHeight / 2
+            )
+            let vector = EyeMath.pupilOffset(eye: eye, pointer: pointer, maxRadius: Self.travel)
+            return CGSize(width: Self.snap(vector.dx), height: Self.snap(-vector.dy))
+        }
+        self.init(left: look(side: -1), right: look(side: 1))
+    }
+
+    private static func snap(_ value: CGFloat) -> CGFloat {
+        (value / step).rounded() * step
+    }
+}

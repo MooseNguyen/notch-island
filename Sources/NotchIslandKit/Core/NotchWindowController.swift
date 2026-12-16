@@ -94,7 +94,7 @@ final class NotchWindowController {
 
         switch event.type {
         case .mouseMoved, .leftMouseDragged:
-            model.pointer = location
+            if model.eyesEnabled { model.trackPointer(location, time: event.timestamp) }
             handleHover(inside: inside, dragging: event.type == .leftMouseDragged)
         case .leftMouseDown:
             if inside, !model.isOpen {

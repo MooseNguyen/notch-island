@@ -42,13 +42,6 @@ struct EyeEventTests {
         #expect(closed(nil, idle: 600) == .sleepy)
     }
 
-    @Test func someMoodsMove() {
-        #expect(FaceMood.celebrating.moves)
-        #expect(FaceMood.grooving.moves)
-        #expect(FaceMood.sleepy.moves)
-        #expect(!FaceMood.neutral.moves)
-    }
-
     @Test func finishedDownloadIsTheFileWithoutThePartialExtension() {
         #expect(DownloadScan.finishedName(for: "movie.mp4.crdownload", in: ["movie.mp4", "x"]) == "movie.mp4")
         #expect(DownloadScan.finishedName(for: "movie.mp4.crdownload", in: ["x"]) == nil)

@@ -181,8 +181,11 @@ Tests/NotchIslandKitTests/            pure-logic tests
   clickable; pointer tracking runs through global event monitors.
 - **Cheap when idle.** Brightness is polled every 0.3 s (one private call); downloads use a
   file-system event source and only poll while a partial file exists; CPU, memory and network
-  sampling runs only while the Island tab is visible; the eyes redraw only when the pointer moves
-  and once per blink.
+  sampling runs only while the Island tab is visible; the eyes redraw only when where they look changes
+  (snapped to quarter points) and once per blink. Looping motions (the sleeping face, the
+  nod to music, the Now Playing bars) run in Core Animation at 15–60 frames a second, so they
+  cost the app nothing per frame; a SwiftUI `repeatForever` animation re-laid out the whole
+  notch on every frame (about 7 % CPU, and much more in WindowServer, while the face slept).
 - **Secrets.** Pasteboard entries marked concealed/transient (password managers) are never
   read. Text that looks like a token, key, JWT or card number is masked in the list and
   deleted after 60 s unless pinned.
