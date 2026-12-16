@@ -36,7 +36,8 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
     }
 }
 
-/// Ordered history with deduplication, a size cap and expiry of secrets.
+/// Ordered history with deduplication, a size cap and expiry of secrets. Pinned items come
+/// first, in the order they were pinned; the rest follows, newest first.
 struct ClipboardHistory {
     static let capacity = 40
     static let sensitiveLifetime: TimeInterval = 60
@@ -77,17 +78,26 @@ struct ClipboardHistory {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.utf8.count <= maxTextBytes
     }
 
-    /// Adds `item` at the top. Copying the same text again moves it up, keeping its pin.
+    private var pinnedCount: Int {
+        items.firstIndex { !$0.pinned } ?? items.count
+    }
+
+    /// Adds `item` at the top of the history (a pinned one after the other pinned items).
+    /// Copying the same text again moves it up, or leaves it in place when it is pinned.
     /// Returns the items that were dropped, so their stored files can be deleted.
     @discardableResult
     mutating func insert(_ item: ClipboardItem) -> [ClipboardItem] {
         var item = item
         if let text = item.text, let existing = items.firstIndex(where: { $0.text == text }) {
-            item.pinned = item.pinned || items[existing].pinned
             item.id = items[existing].id
+            if items[existing].pinned {
+                item.pinned = true
+                items[existing] = item
+                return []
+            }
             items.remove(at: existing)
         }
-        items.insert(item, at: 0)
+        items.insert(item, at: pinnedCount)
         return trim()
     }
 
@@ -114,9 +124,18 @@ struct ClipboardHistory {
         return removed
     }
 
+    /// Pinning moves an item to the end of the pinned ones; unpinning puts it back in the
+    /// history by the date it was last copied.
     mutating func togglePin(id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        items[index].pinned.toggle()
+        var item = items.remove(at: index)
+        item.pinned.toggle()
+        if item.pinned {
+            items.insert(item, at: pinnedCount)
+        } else {
+            let after = items[pinnedCount...].firstIndex { $0.date < item.date } ?? items.count
+            items.insert(item, at: after)
+        }
     }
 
     @discardableResult

@@ -285,3 +285,14 @@ func privatePasteboard() -> NSPasteboard {
 func pasteboardString(_ pasteboard: NSPasteboard) -> String? {
     pasteboard.string(forType: .string)
 }
+
+/// Writes `text` with the given extra types (empty data), as a rich-text copy would.
+func writeText(_ text: String, extraTypes: [String], to pasteboard: NSPasteboard) {
+    pasteboard.clearContents()
+    for type in extraTypes { pasteboard.setData(Data(), forType: NSPasteboard.PasteboardType(type)) }
+    pasteboard.setString(text, forType: .string)
+}
+
+func pasteboardTypes(_ pasteboard: NSPasteboard) -> [String] {
+    (pasteboard.types ?? []).map(\.rawValue)
+}

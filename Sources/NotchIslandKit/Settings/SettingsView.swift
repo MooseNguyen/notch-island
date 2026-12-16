@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject var launchAtLogin: LaunchAtLogin
     let hotKeyAvailable: Bool
     let micHotKeyAvailable: Bool
+    let plainTextHotKeyAvailable: Bool
     @ObservedObject var updates: UpdateService
     @State private var newZone = ""
     @State private var zoneError: String?
@@ -36,6 +37,7 @@ struct SettingsView: View {
                 Toggle("Add new screenshots to the Tray", isOn: $settings.screenshotsToTray)
                 LabeledContent("Toggle the notch", value: HotKey.toggleLabel(available: hotKeyAvailable))
                 LabeledContent("Mute or unmute the microphone", value: HotKey.label("⌃⌥M", available: micHotKeyAvailable))
+                LabeledContent("Strip formatting from the copied text", value: HotKey.label("⌃⌥V", available: plainTextHotKeyAvailable))
             }
 
             UpdatesSection(updates: updates, settings: settings)
@@ -141,21 +143,25 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let launchAtLogin = LaunchAtLogin()
     private let hotKeyAvailable: () -> Bool
     private let micHotKeyAvailable: () -> Bool
+    private let plainTextHotKeyAvailable: () -> Bool
     private let updates: UpdateService
     /// The app in front before Settings opened; it gets the focus back on close.
     private var previousApp: NSRunningApplication?
 
-    init(settings: AppSettings, updates: UpdateService, hotKeyAvailable: @escaping () -> Bool, micHotKeyAvailable: @escaping () -> Bool) {
+    init(settings: AppSettings, updates: UpdateService, hotKeyAvailable: @escaping () -> Bool, micHotKeyAvailable: @escaping () -> Bool,
+         plainTextHotKeyAvailable: @escaping () -> Bool) {
         self.settings = settings
         self.updates = updates
         self.hotKeyAvailable = hotKeyAvailable
         self.micHotKeyAvailable = micHotKeyAvailable
+        self.plainTextHotKeyAvailable = plainTextHotKeyAvailable
     }
 
     func show() {
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(
-                rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin, hotKeyAvailable: hotKeyAvailable(), micHotKeyAvailable: micHotKeyAvailable(), updates: updates)
+                rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin, hotKeyAvailable: hotKeyAvailable(), micHotKeyAvailable: micHotKeyAvailable(),
+                                     plainTextHotKeyAvailable: plainTextHotKeyAvailable(), updates: updates)
             ))
             window.title = "NotchIsland Settings"
             window.styleMask = [.titled, .closable]

@@ -66,6 +66,29 @@ final class ClipboardService: ObservableObject {
         lastChangeCount = pasteboard.changeCount
     }
 
+    /// ⌃⌥V: keeps only the plain text of what is on the clipboard, so pasting it drops fonts,
+    /// colours and links. A secret keeps its "don't record" markers. The copy isn't recorded
+    /// again, and the notch says what happened.
+    @discardableResult
+    func stripFormatting() -> PlainTextNotice {
+        let types = (pasteboard.types ?? []).map(\.rawValue)
+        let notice: PlainTextNotice
+        switch PlainText.decide(types: types, string: pasteboard.string(forType: .string)) {
+        case .noText:
+            notice = .noText
+        case .alreadyPlain:
+            notice = .alreadyPlain
+        case .replace(let text, let markers):
+            pasteboard.clearContents()
+            for marker in markers { pasteboard.setData(Data(), forType: NSPasteboard.PasteboardType(marker)) }
+            pasteboard.setString(text, forType: .string)
+            lastChangeCount = pasteboard.changeCount
+            notice = .converted
+        }
+        activities.post(.capture(.plainText(notice)), duration: CaptureKind.plainText(notice).displaySeconds)
+        return notice
+    }
+
     /// Copies text read from an image and records it like any other copy: it shows up at the
     /// top of the history (secrets masked), unless recording is paused.
     func copyRecognized(_ text: String) {

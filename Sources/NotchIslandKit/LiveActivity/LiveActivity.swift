@@ -2,12 +2,15 @@ import Foundation
 
 enum CaptureKind: Equatable {
     case text, image, screenshot
+    /// ⌃⌥V stripped (or didn't need to strip) the formatting of the copied text.
+    case plainText(PlainTextNotice)
 
     /// How long the capture wing stays up.
     var displaySeconds: TimeInterval {
         switch self {
         case .text, .image: return 2.4
         case .screenshot: return 3.2
+        case .plainText: return 2
         }
     }
 }

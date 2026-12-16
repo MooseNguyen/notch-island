@@ -71,8 +71,59 @@ struct ClipboardHistoryTests {
         history.insert(text("pinned", pinned: true))
         for index in 0..<45 { history.insert(text("item \(index)")) }
         #expect(history.items.count == 40)
-        #expect(history.items.contains { $0.preview == "pinned" })
-        #expect(history.items.first?.preview == "item 44")
+        #expect(history.items.first?.preview == "pinned")
+        #expect(history.items[1].preview == "item 44")
+    }
+
+    @Test func pinnedStayOnTopInPinOrder() {
+        var history = ClipboardHistory()
+        let first = text("first"), second = text("second")
+        history.insert(first)
+        history.insert(second)
+        history.insert(text("third"))
+        history.togglePin(id: first.id)
+        history.togglePin(id: second.id)
+        history.insert(text("newest"))
+        #expect(history.items.map(\.preview) == ["first", "second", "newest", "third"])
+    }
+
+    @Test func copyingAPinnedItemAgainKeepsItsPlace() {
+        var history = ClipboardHistory()
+        let first = text("first"), second = text("second")
+        history.insert(first)
+        history.insert(second)
+        history.togglePin(id: first.id)
+        history.togglePin(id: second.id)
+        history.insert(text("other"))
+        history.insert(text("second", at: 9))
+        #expect(history.items.map(\.preview) == ["first", "second", "other"])
+        #expect(history.items[1].pinned)
+        #expect(history.items[1].date == .init(timeIntervalSinceReferenceDate: 9))
+    }
+
+    @Test func unpinningReturnsItToHistoryByDate() {
+        var history = ClipboardHistory()
+        let old = text("old", at: 1)
+        history.insert(old)
+        history.insert(text("middle", at: 2))
+        history.insert(text("new", at: 3))
+        history.togglePin(id: old.id)
+        #expect(history.items.map(\.preview) == ["old", "new", "middle"])
+        history.togglePin(id: old.id)
+        #expect(history.items.map(\.preview) == ["new", "middle", "old"])
+        #expect(!history.items[2].pinned)
+    }
+
+    @Test func savedPinsComeBackInTheSameOrder() {
+        var history = ClipboardHistory()
+        let a = text("a"), b = text("b")
+        history.insert(a)
+        history.insert(b)
+        history.togglePin(id: a.id)
+        history.togglePin(id: b.id)
+        history.insert(text("loose"))
+        let reloaded = ClipboardHistory(items: ClipboardHistory.persistable(history.items))
+        #expect(reloaded.items.map(\.preview) == ["a", "b"])
     }
 
     @Test func sensitiveUnpinnedExpireAfterSixtySeconds() {

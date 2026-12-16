@@ -41,10 +41,27 @@ struct ActivityWings: View {
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
     }
 
+    private static func captureSymbol(_ kind: CaptureKind) -> String {
+        switch kind {
+        case .screenshot: return "camera.viewfinder"
+        case .image: return "photo"
+        case .text: return "doc.on.doc"
+        case .plainText: return "textformat"
+        }
+    }
+
+    private static func captureMessage(_ kind: CaptureKind) -> String {
+        switch kind {
+        case .screenshot: return "Saved"
+        case .image, .text: return "Copied"
+        case .plainText(let notice): return notice.message
+        }
+    }
+
     @ViewBuilder private var leading: some View {
         switch activity {
         case .capture(let kind):
-            Image(systemName: kind == .screenshot ? "camera.viewfinder" : kind == .image ? "photo" : "doc.on.doc")
+            Image(systemName: Self.captureSymbol(kind))
                 .foregroundStyle(.cyan)
                 .symbolEffect(.bounce, value: activity)
         case .timerAlert(let transition):
@@ -118,7 +135,7 @@ struct ActivityWings: View {
     @ViewBuilder private var trailing: some View {
         switch activity {
         case .capture(let kind):
-            Text(kind == .screenshot ? "Saved" : "Copied").foregroundStyle(.cyan)
+            Text(Self.captureMessage(kind)).foregroundStyle(.cyan)
         case .timerAlert(let transition):
             Text(transition.message)
                 .font(.system(size: 10, weight: .semibold))

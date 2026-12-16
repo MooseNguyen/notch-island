@@ -23,7 +23,11 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     temperature, condition and today's high/low; below it the local time and one other city), today's
     counts, Now Playing (cover, play/pause/skip and the sound output as a menu; click the
     song to open the Music tab), CPU/RAM, thermal level and network speed, next meeting countdown with a Join button for video calls.
-  - Clipboard: searchable history cards; recording can be paused. Image cards have
+  - Clipboard: searchable history cards; recording can be paused. Pinned cards stay at the
+    top in the order you pinned them and are never pushed out by new copies. Clicking a card
+    copies it as plain text. **⌃⌥V** anywhere strips the fonts, colours and links from the
+    text you just copied (the notch says "Plain text"); then paste with ⌘V. A password keeps
+    its "don't record" marker, and the copy isn't added to the history again. Image cards have
     **Copy Text** (hover button or right-click), and so do images in the Tray (right-click):
     Apple's Vision reads the text on this Mac (Vietnamese and English preferred, other
     languages detected), copies it, and it joins the history as a new entry. No image
@@ -217,6 +221,8 @@ Tests/NotchIslandKitTests/            pure-logic tests
   `.download` bundle's Info.plist). Chrome, Arc, Edge and Firefox show the size so far.
 - If another app already uses ⌃⌥N, Settings says so; the notch still opens by hover, click
   and swipe.
+- ⌃⌥V only changes the clipboard; it can't paste for you, which would need Accessibility
+  access. If another app already uses ⌃⌥V, Settings says so.
 - Outlook/ICS calendars are not supported.
 - The Dev tab runs `lsof` and `git` directly (no shell). git runs with
   `core.fsmonitor=false` so a repository's config can't make a status check run a program,

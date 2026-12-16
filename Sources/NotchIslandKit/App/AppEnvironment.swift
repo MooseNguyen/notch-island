@@ -32,13 +32,17 @@ final class AppEnvironment {
     /// False when another app already owns ⌃⌥M.
     private(set) var micHotKeyAvailable = true
     private var micHotKey: HotKey?
+    /// False when another app already owns ⌃⌥V.
+    private(set) var plainTextHotKeyAvailable = true
+    private var plainTextHotKey: HotKey?
     private var quitObserver: NSObjectProtocol?
     private var cameraObserver: AnyCancellable?
     private lazy var settingsWindow = SettingsWindowController(
         settings: settings,
         updates: updates,
         hotKeyAvailable: { [unowned self] in self.hotKeyAvailable },
-        micHotKeyAvailable: { [unowned self] in self.micHotKeyAvailable }
+        micHotKeyAvailable: { [unowned self] in self.micHotKeyAvailable },
+        plainTextHotKeyAvailable: { [unowned self] in self.plainTextHotKeyAvailable }
     )
     private let screenshots = ScreenshotWatcher()
     private let downloads: DownloadWatcher
@@ -74,6 +78,10 @@ final class AppEnvironment {
             self?.microphone.toggle()
         }
         micHotKeyAvailable = micHotKey != nil
+        plainTextHotKey = HotKey(keyCode: kVK_ANSI_V, modifiers: controlKey | optionKey) { [weak self] in
+            self?.clipboard.stripFormatting()
+        }
+        plainTextHotKeyAvailable = plainTextHotKey != nil
         quitObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             self?.microphone.restoreOnQuit()
         }
