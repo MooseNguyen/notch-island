@@ -36,7 +36,7 @@ struct IslandTabView: View {
         case .system: SystemCard(stats: environment.systemStats)
         case .nextMeeting: NextMeetingCard(calendar: environment.calendar)
         case .mirror: MirrorCard(camera: environment.camera)
-        case .dev: DevCard(service: environment.dev, onOpenDev: { onOpenTab(.dev) })
+        case .dev: DevCard(service: environment.dev, ci: environment.ci, onOpenDev: { onOpenTab(.dev) })
         }
     }
 }

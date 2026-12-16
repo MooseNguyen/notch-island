@@ -5,6 +5,8 @@ enum FaceMood: Equatable {
     case neutral, happy, surprised, sleepy
     /// Reactions to events.
     case wink, celebrating, determined, tired, charged, alert
+    /// A CI build just failed.
+    case upset
     /// Moods that last while something is going on.
     case grooving, waiting
 
@@ -30,12 +32,13 @@ enum FaceMood: Equatable {
         case .timerAlert(.breakEnded): return .determined
         case .batteryAlert(.macFull): return .charged
         case .batteryAlert: return .tired
+        case .ciFailed: return .upset
         case .update: return .happy
         case .microphone(.cannotMute): return .surprised
         case .microphone(.muted), .inUse: return nil
         case .power(let charging, _): return charging ? .charged : nil
         case .meeting(_, let startsIn): return startsIn <= meetingAlertSeconds ? .alert : nil
-        case .pomodoro, .download, .nowPlaying: return nil
+        case .pomodoro, .download, .ciRunning, .nowPlaying: return nil
         }
     }
 

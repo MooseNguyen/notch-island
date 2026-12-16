@@ -5,13 +5,13 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
 - **Closed:** a black pill around the notch. Its wings show the volume/brightness HUD or
   a live activity (copy/screenshot, files sent with AirDrop, download in progress or done,
   Pomodoro, low battery or fully charged, a new version out, microphone muted, camera or
-  microphone in use by another app, charger plugged, meeting soon, music playing with its
-  cover). Downloads show a percentage for Safari and the size so far for other browsers.
+  microphone in use by another app, charger plugged, meeting soon, GitHub Actions builds
+  running or just failed, music playing with its cover). Downloads show a percentage for Safari and the size so far for other browsers.
   A small face that follows the pointer sits in a band under the notch and reacts to these
   events: surprised on a capture, a wink when files are sent or a download finishes, a hop
   when focus ends, a squint when the break ends, droopy when a battery is low, green while
-  charging, wide eyes a couple of minutes before a meeting, a nod while music plays and a
-  sideways look while the timer is paused.
+  charging, wide eyes a couple of minutes before a meeting, a nod while music plays, a
+  sideways look while the timer is paused and a red head shake when a CI build fails.
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
   centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
@@ -60,8 +60,16 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     (default `~/Dev`, set in Settings): branch, changed files, commits to push/pull, last
     commit, with Fetch, Terminal and Finder buttons. A CI card lists the GitHub Actions runs
     of those repositories: every queued or running run, then each repository's latest result
-    (click to open it on GitHub). It needs the [GitHub CLI](https://cli.github.com) installed
-    and signed in (`gh auth login`). It only refreshes while the tab is open (CI every 30 s).
+    (click to open it on GitHub; failed or cancelled runs get a re-run button that asks for a
+    second click, then re-runs the failed jobs). It needs the
+    [GitHub CLI](https://cli.github.com) installed and signed in (`gh auth login`). Ports and
+    repositories only refresh while the tab is open. The Island's Dev card also shows the
+    latest CI run.
+  - CI in the background ("Watch CI in the background" in Settings, on by default): the
+    closed notch shows how many builds are running and warns when one fails. It asks GitHub
+    every 2 minutes, every 20 s for repositories with a build going, every 30 s while a CI
+    card is open, and never while the screens sleep or are locked. Failures that were
+    already there at launch, or in a repository just added, are not announced.
 - Every display gets its own notch (turn off "Show the notch on every display" in Settings
   to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under
   the pointer.
@@ -235,7 +243,10 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - The CI card reads runs through `gh` (looked up in `/opt/homebrew/bin` and `/usr/local/bin`),
   so the app never stores a GitHub token. Only repositories whose `origin` is on github.com
   are shown. If every request fails it can't tell being offline from being signed out, so it
-  says to check both.
+  says to check both. Each request is one `gh` process (about 0.1 s of CPU); the app itself
+  stays near idle between them.
+- A build that starts and fails between two looks is still announced, but up to 2 minutes
+  late in the background.
 - The Join button only appears for https links to Zoom, Google Meet, Microsoft Teams or
   Webex (taken from the event's URL, location or notes). Other links are ignored on purpose:
   invitations can come from anyone.

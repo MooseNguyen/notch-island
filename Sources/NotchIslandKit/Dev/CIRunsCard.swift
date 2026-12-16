@@ -40,6 +40,44 @@ struct CIRunsCard: View {
     }
 
     private func row(_ run: CIRun) -> some View {
+        HStack(spacing: 6) {
+            openButton(run)
+            if service.rerunFailed.contains(run.id) {
+                Text("Couldn't re-run")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .fixedSize()
+            } else if service.rerunning.contains(run.id) {
+                ProgressView().controlSize(.mini)
+            } else if run.canRerun {
+                rerunButton(run)
+            }
+        }
+    }
+
+    private func rerunButton(_ run: CIRun) -> some View {
+        let armed = service.isArmed(run)
+        return Button {
+            service.tapRerun(run)
+        } label: {
+            Group {
+                if armed {
+                    Text("Re-run?").font(.system(size: 10, weight: .bold))
+                } else {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 10, weight: .bold))
+                }
+            }
+            .foregroundStyle(armed ? Color.white : Theme.accent)
+            .padding(.horizontal, 6)
+            .frame(height: 18)
+            .background(Capsule().fill(armed ? Theme.accent : Theme.controlFill))
+        }
+        .buttonStyle(.plain)
+        .help(armed ? "Click again to re-run the failed jobs" : "Re-run the failed jobs")
+        .accessibilityLabel(armed ? "Confirm re-running \(run.repo) \(run.workflow)" : "Re-run the failed jobs of \(run.repo) \(run.workflow)")
+    }
+
+    private func openButton(_ run: CIRun) -> some View {
         let when = run.createdAt.formatted(.relative(presentation: .named))
         return Button {
             service.open(run)
@@ -54,10 +92,7 @@ struct CIRunsCard: View {
                             .font(.system(size: 11, weight: .bold))
                             .lineLimit(1)
                         Spacer(minLength: 4)
-                        Text(when)
-                            .font(.system(size: 10))
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
+                        RelativeTime(date: run.createdAt)
                     }
                     HStack(spacing: 4) {
                         Text(verbatim: run.branch)
@@ -81,7 +116,21 @@ struct CIRunsCard: View {
     }
 }
 
-private struct StateIcon: View {
+/// "2 minutes ago", kept current once a minute without redrawing the rest of the card.
+private struct RelativeTime: View {
+    let date: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            Text(date.formatted(.relative(presentation: .named)))
+                .font(.system(size: 10))
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+        }
+    }
+}
+
+struct StateIcon: View {
     let state: CIRunState
 
     var body: some View {
@@ -92,7 +141,7 @@ private struct StateIcon: View {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
         case .failure:
             Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-        case .neutral:
+        case .cancelled, .neutral:
             Image(systemName: "minus.circle.fill").foregroundStyle(Theme.secondaryText)
         }
     }
@@ -104,7 +153,8 @@ private extension CIRunState {
         case .running: return "running"
         case .success: return "passed"
         case .failure: return "failed"
-        case .neutral: return "cancelled or skipped"
+        case .cancelled: return "cancelled"
+        case .neutral: return "skipped"
         }
     }
 }

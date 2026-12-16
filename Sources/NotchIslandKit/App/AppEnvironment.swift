@@ -58,7 +58,7 @@ final class AppEnvironment {
         calendar = CalendarService(activities: activities)
         downloads = DownloadWatcher(activities: activities)
         dev = DevService(settings: settings)
-        ci = CIService(settings: settings)
+        ci = CIService(settings: settings, activities: activities)
         airDrop = AirDropSender(activities: activities)
         nowPlaying = NowPlayingService(activities: activities)
         shortcuts = ShortcutsService(settings: settings)
@@ -75,6 +75,7 @@ final class AppEnvironment {
         calendar.start()
         audioOutput.start()
         nowPlaying.start()
+        ci.start()
         microphone.start()
         micHotKey = HotKey(keyCode: kVK_ANSI_M, modifiers: controlKey | optionKey) { [weak self] in
             self?.microphone.toggle()

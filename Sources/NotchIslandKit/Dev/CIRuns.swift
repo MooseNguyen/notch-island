@@ -40,7 +40,8 @@ enum GitHubRemote {
 }
 
 enum CIRunState: Equatable {
-    case running, success, failure, neutral
+    /// `neutral` covers skipped, neutral and anything GitHub adds later.
+    case running, success, failure, cancelled, neutral
 
     init(status: String, conclusion: String) {
         guard status == "completed" else {
@@ -50,6 +51,7 @@ enum CIRunState: Equatable {
         switch conclusion {
         case "success": self = .success
         case "failure", "timed_out", "startup_failure", "action_required": self = .failure
+        case "cancelled": self = .cancelled
         default: self = .neutral
         }
     }
@@ -60,12 +62,17 @@ struct CIRun: Identifiable, Equatable {
     let id: Int
     /// The repository's name, shown on the row.
     let repo: String
+    /// `owner/name`, for `gh -R`.
+    let slug: String
     let workflow: String
     let branch: String
     let title: String
     let state: CIRunState
     let createdAt: Date
     let url: URL
+
+    /// Failed jobs can be run again; a cancelled run counts its jobs as failed.
+    var canRerun: Bool { state == .failure || state == .cancelled }
 }
 
 /// Reads `gh run list --json` output.
@@ -83,7 +90,7 @@ enum GhRunParser {
 
     /// nil when the output is not the expected JSON. Runs whose link does not point to
     /// https://github.com are dropped, since a click opens it.
-    static func parse(_ json: String, repo: String) -> [CIRun]? {
+    static func parse(_ json: String, repo: GitHubRepo) -> [CIRun]? {
         guard let raws = try? JSONDecoder().decode([Raw].self, from: Data(json.utf8)) else { return nil }
         let dates = ISO8601DateFormatter()
         return raws.compactMap { raw in
@@ -91,7 +98,8 @@ enum GhRunParser {
                   let url = URL(string: raw.url), url.scheme == "https", url.host == "github.com" else { return nil }
             return CIRun(
                 id: raw.databaseId,
-                repo: repo,
+                repo: repo.name,
+                slug: repo.slug,
                 workflow: raw.workflowName,
                 branch: raw.headBranch,
                 title: raw.displayTitle,
@@ -152,11 +160,83 @@ enum GhCommand {
     }
 
     static func runList(_ repo: GitHubRepo, executable: String) -> Command {
+        gh(executable, ["run", "list", "-R", repo.slug, "--limit", "5", "--json", fields])
+    }
+
+    /// Runs the failed jobs again. The slug was checked by `GitHubRemote` when the run was read.
+    static func rerun(_ run: CIRun, executable: String) -> Command {
+        gh(executable, ["run", "rerun", String(run.id), "--failed", "-R", run.slug])
+    }
+
+    private static func gh(_ executable: String, _ arguments: [String]) -> Command {
         Command(
             executable: executable,
-            arguments: ["run", "list", "-R", repo.slug, "--limit", "5", "--json", fields],
+            arguments: arguments,
             environment: ["GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1"],
             timeout: 15
         )
+    }
+}
+
+/// How often to ask GitHub. Each look is one `gh` process per repository, so the app looks
+/// often only while something is building or the card is on screen.
+enum CIPolling {
+    static let running: TimeInterval = 20
+    static let visible: TimeInterval = 30
+    static let background: TimeInterval = 120
+
+    static func interval(hasRunning: Bool, visible isVisible: Bool) -> TimeInterval {
+        if hasRunning { return running }
+        return isVisible ? visible : background
+    }
+
+    /// Between full looks (every 30 s on screen, 2 minutes otherwise) only the repositories with
+    /// a build going are asked again; each ask is a `gh` process (~0.1 s of CPU).
+    static func repositoriesToAsk(_ all: [String], building: Set<String>, sinceFullLook: TimeInterval, visible isVisible: Bool) -> [String] {
+        let fullEvery = isVisible ? visible : background
+        guard !building.isEmpty, sinceFullLook < fullEvery else { return all }
+        return all.filter(building.contains)
+    }
+
+    /// Nobody sees a result while the screens sleep or are locked.
+    static func shouldPoll(watchInBackground: Bool, visible: Bool, screensAsleep: Bool) -> Bool {
+        !screensAsleep && (watchInBackground || visible)
+    }
+}
+
+/// Picks out runs that failed since the last look. Each repository's first look is only a
+/// baseline, so old failures (at launch, or in a repository just cloned) are not announced.
+struct CIFailureWatch {
+    private var lastStates: [String: [Int: CIRunState]] = [:]
+
+    /// `repos` names repositories read this time even if they have no runs yet, so the very
+    /// first run of a new workflow counts.
+    mutating func newFailures(in runs: [CIRun], repos: Set<String> = []) -> [CIRun] {
+        var byRepo = Dictionary(grouping: runs, by: \.slug)
+        for slug in repos where byRepo[slug] == nil { byRepo[slug] = [] }
+        var failures: [CIRun] = []
+        for (slug, repoRuns) in byRepo {
+            if let last = lastStates[slug] {
+                failures += repoRuns.filter { $0.state == .failure && last[$0.id] != .failure }
+            }
+            lastStates[slug] = Dictionary(repoRuns.map { ($0.id, $0.state) }) { first, _ in first }
+        }
+        return failures.sorted { $0.id < $1.id }
+    }
+}
+
+/// The closed notch's view of CI.
+enum CIActivity {
+    static let failureSeconds: TimeInterval = 6
+
+    /// Names the newest failure, and how many failed at once.
+    static func failed(_ runs: [CIRun]) -> LiveActivity? {
+        guard let newest = runs.max(by: { $0.createdAt < $1.createdAt }) else { return nil }
+        return .ciFailed(repo: newest.repo, count: runs.count)
+    }
+
+    static func running(_ runs: [CIRun]) -> LiveActivity? {
+        let count = runs.filter { $0.state == .running }.count
+        return count > 0 ? .ciRunning(count: count) : nil
     }
 }

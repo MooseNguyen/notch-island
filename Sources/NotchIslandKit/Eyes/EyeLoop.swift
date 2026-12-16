@@ -2,11 +2,12 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// The face's position in a looping motion, in SwiftUI terms: `dy` points down on screen and
-/// a positive angle turns clockwise.
+/// The face's position in a looping motion, in SwiftUI terms: `dy` points down on screen,
+/// `dx` to the right, and a positive angle turns clockwise.
 struct EyePose: Equatable {
     var dy: CGFloat
     var degrees: CGFloat
+    var dx: CGFloat = 0
 
     /// The same pose as a layer transform. `anchor` is the layer's anchor point (unit
     /// coordinates); the face turns around its middle either way.
@@ -16,7 +17,7 @@ struct EyePose: Equatable {
         let shift = yAxisPointsDown ? dy : -dy
         return CGAffineTransform(translationX: -middle.x, y: -middle.y)
             .concatenating(CGAffineTransform(rotationAngle: angle))
-            .concatenating(CGAffineTransform(translationX: middle.x, y: middle.y + shift))
+            .concatenating(CGAffineTransform(translationX: middle.x + dx, y: middle.y + shift))
     }
 }
 
@@ -25,15 +26,17 @@ struct EyeSwing: Equatable {
     let to: EyePose
 }
 
-/// The face's looping motions: a slow rise and fall asleep, a hop when celebrating, a nod to music.
+/// The face's looping motions: a slow rise and fall asleep, a hop when celebrating, a nod to
+/// music, a quick head shake when a build fails.
 enum EyeLoop: Equatable {
-    case breathe, hop, nod
+    case breathe, hop, nod, shake
 
     init?(mood: FaceMood) {
         switch mood {
         case .sleepy: self = .breathe
         case .celebrating: self = .hop
         case .grooving: self = .nod
+        case .upset: self = .shake
         default: return nil
         }
     }
@@ -43,6 +46,7 @@ enum EyeLoop: Equatable {
         case .breathe: return EyeSwing(from: EyePose(dy: 0, degrees: 0), to: EyePose(dy: 1, degrees: 0))
         case .hop: return EyeSwing(from: EyePose(dy: 0, degrees: 0), to: EyePose(dy: -2.5, degrees: 0))
         case .nod: return EyeSwing(from: EyePose(dy: 0, degrees: -6), to: EyePose(dy: 0, degrees: 6))
+        case .shake: return EyeSwing(from: EyePose(dy: 0, degrees: -4, dx: -2), to: EyePose(dy: 0, degrees: 4, dx: 2))
         }
     }
 
@@ -52,6 +56,7 @@ enum EyeLoop: Equatable {
         case .breathe: return 1.6
         case .hop: return 0.22
         case .nod: return 0.42
+        case .shake: return 0.09
         }
     }
 
@@ -60,7 +65,7 @@ enum EyeLoop: Equatable {
         switch self {
         case .breathe: return 15
         case .nod: return 30
-        case .hop: return 60
+        case .hop, .shake: return 60
         }
     }
 

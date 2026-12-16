@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The Island's summary of the Dev tab: the first listening ports and the most recently
-/// changed repository. The arrow opens the full Dev tab.
+/// The Island's summary of the Dev tab: the first listening ports, the most recently
+/// changed repository and the latest CI run. The arrow opens the full Dev tab.
 struct DevCard: View {
     @ObservedObject var service: DevService
+    @ObservedObject var ci: CIService
     let onOpenDev: () -> Void
 
     var body: some View {
@@ -27,8 +28,14 @@ struct DevCard: View {
                 .frame(maxHeight: .infinity, alignment: .top)
             }
         }
-        .onAppear { service.setVisible(true) }
-        .onDisappear { service.setVisible(false) }
+        .onAppear {
+            service.setVisible(true)
+            ci.setVisible(true)
+        }
+        .onDisappear {
+            service.setVisible(false)
+            ci.setVisible(false)
+        }
     }
 
     @ViewBuilder private var ports: some View {
@@ -72,12 +79,29 @@ struct DevCard: View {
                 Text(repo.commitLine)
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                latestRun
             }
         } else {
             Text(service.folderExists ? "No repositories" : "Dev folder not found")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.secondaryText)
+        }
+    }
+
+    /// The first run the CI card would list: a running one, else the newest result.
+    @ViewBuilder private var latestRun: some View {
+        if case .runs(let runs) = ci.phase, let run = runs.first {
+            HStack(spacing: 4) {
+                StateIcon(state: run.state)
+                    .frame(width: 12, height: 12)
+                Text(verbatim: run.repo + " · " + run.workflow)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .padding(.top, 2)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Latest CI run: \(run.repo), \(run.workflow)")
         }
     }
 }

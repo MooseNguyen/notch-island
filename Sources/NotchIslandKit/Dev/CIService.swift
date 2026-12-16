@@ -2,65 +2,119 @@ import AppKit
 import Combine
 
 /// GitHub Actions runs of the Dev folder's repositories, read through the GitHub CLI so the
-/// app never holds a token. Polls only while the CI card is visible; every command runs off
-/// the main thread.
+/// app never holds a token.
+///
+/// It looks every 20 s while something builds, every 30 s while a CI card is on screen and
+/// every 2 minutes otherwise (only while "Watch CI in the background" is on), and never while
+/// the screens sleep or are locked. Every command runs off the main thread.
 final class CIService: ObservableObject {
     @Published private(set) var phase: CIPhase = .loading
-
-    static let interval: TimeInterval = 30
+    /// Rows waiting for the second click of a re-run.
+    @Published private(set) var confirmation = StopConfirmation()
+    @Published private(set) var now = Date()
+    @Published private(set) var rerunning: Set<Int> = []
+    @Published private(set) var rerunFailed: Set<Int> = []
 
     private let settings: AppSettings
+    private let activities: LiveActivityCenter
     private let queue = DispatchQueue(label: "dev.notchisland.ci", qos: .utility)
     private var viewers = ViewerCount()
     private var timer: Timer?
     private var inFlight = false
     /// Last runs per repository slug, kept when a later call for that repository fails.
     private var runsByRepo: [String: [CIRun]] = [:]
-    private var folderObserver: AnyCancellable?
+    private var failureWatch = CIFailureWatch()
+    private var screensAsleep = false
+    private var locked = false
+    private var observers: [NSObjectProtocol] = []
+    private var settingsObservers: [AnyCancellable] = []
+    /// When every repository was last asked; between full looks only building ones are.
+    private var lastFullLook = Date.distantPast
+    /// The GitHub repository of each folder, read once. Touched only on `queue`.
+    private var remotes: [URL: GitHubRepo?] = [:]
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, activities: LiveActivityCenter) {
         self.settings = settings
-        folderObserver = settings.$devFolder.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async {
-                guard let self, self.viewers.isActive else { return }
-                self.refresh()
-            }
-        }
+        self.activities = activities
     }
 
     deinit {
         timer?.invalidate()
+        observers.forEach {
+            NSWorkspace.shared.notificationCenter.removeObserver($0)
+            DistributedNotificationCenter.default().removeObserver($0)
+        }
     }
 
-    /// Call when the card appears or disappears.
+    /// Starts watching in the background (if the setting is on) and follows sleep and lock.
+    func start() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let watch: (NotificationCenter, Notification.Name, @escaping (CIService) -> Void) -> NSObjectProtocol = { center, name, change in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                change(self)
+                self.pollingConditionsChanged()
+            }
+        }
+        observers = [
+            watch(workspace, NSWorkspace.screensDidSleepNotification) { $0.screensAsleep = true },
+            watch(workspace, NSWorkspace.screensDidWakeNotification) { $0.screensAsleep = false },
+            watch(workspace, NSWorkspace.sessionDidResignActiveNotification) { $0.locked = true },
+            watch(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { $0.locked = false },
+            watch(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked")) { $0.locked = true },
+            watch(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsUnlocked")) { $0.locked = false },
+        ]
+        settingsObservers = [
+            settings.$ciWatchInBackground.dropFirst().sink { [weak self] _ in
+                DispatchQueue.main.async { self?.pollingConditionsChanged() }
+            },
+            settings.$devFolder.dropFirst().sink { [weak self] _ in
+                DispatchQueue.main.async { self?.refresh() }
+            },
+        ]
+        refresh()
+    }
+
+    /// Call when a CI card (Dev tab or Island) appears or disappears.
     func setVisible(_ visible: Bool) {
         switch viewers.set(visible) {
         case .unchanged: return
+        case .started:
+            // A remote may have changed while nobody was looking.
+            queue.async { self.remotes = [:] }
+            refresh()
         case .stopped:
-            timer?.invalidate()
-            timer = nil
-            return
-        case .started: break
+            scheduleNext()
         }
-        refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: Self.interval, repeats: true) { [weak self] _ in self?.refresh() }
-        timer?.tolerance = 2
+    }
+
+    private var shouldPoll: Bool {
+        CIPolling.shouldPoll(watchInBackground: settings.ciWatchInBackground, visible: viewers.isActive, screensAsleep: screensAsleep || locked)
+    }
+
+    private func pollingConditionsChanged() {
+        if shouldPoll { refresh() } else { scheduleNext() }
     }
 
     func refresh() {
+        guard shouldPoll else {
+            scheduleNext()
+            return
+        }
         guard !inFlight else { return }
         inFlight = true
+        timer?.invalidate()
         let folder = URL(fileURLWithPath: settings.devFolder, isDirectory: true)
         let previous = runsByRepo
+        let building = Set(previous.filter { $0.value.contains { $0.state == .running } }.keys)
+        let sinceFullLook = Date().timeIntervalSince(lastFullLook)
+        let visible = viewers.isActive
         queue.async { [weak self] in
-            let result = Self.load(folder: folder, previous: previous)
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.inFlight = false
-                self.runsByRepo = result.runsByRepo
-                // Assigned every time so the rows' relative times move on.
-                self.phase = result.phase
+            guard let self else { return }
+            let result = self.load(folder: folder, previous: previous) { all in
+                CIPolling.repositoriesToAsk(all, building: building, sinceFullLook: sinceFullLook, visible: visible)
             }
+            DispatchQueue.main.async { self.apply(result) }
         }
     }
 
@@ -69,24 +123,80 @@ final class CIService: ObservableObject {
         NSWorkspace.shared.open(run.url)
     }
 
-    private static func load(folder: URL, previous: [String: [CIRun]]) -> (phase: CIPhase, runsByRepo: [String: [CIRun]]) {
-        guard let gh = GhCommand.locate() else {
-            return (.ghMissing, [:])
+    // MARK: - Results
+
+    private struct LoadResult {
+        let phase: CIPhase
+        let runsByRepo: [String: [CIRun]]
+        /// Repositories read this time.
+        let read: Set<String>
+        let wasFull: Bool
+    }
+
+    private func apply(_ result: LoadResult) {
+        inFlight = false
+        if result.wasFull { lastFullLook = Date() }
+        runsByRepo = result.runsByRepo
+        let all = result.runsByRepo.values.flatMap { $0 }
+        if case .runs = result.phase {
+            let failures = failureWatch.newFailures(in: all.filter { result.read.contains($0.slug) }, repos: result.read)
+            if let failed = CIActivity.failed(failures) {
+                activities.post(failed, duration: CIActivity.failureSeconds)
+            }
         }
+        // Only what changed is published, so an unchanged look redraws nothing.
+        if phase != result.phase { phase = result.phase }
+        scheduleNext()
+    }
+
+    /// Schedules the next look, or stops and clears the closed notch's CI activity.
+    private func scheduleNext() {
+        timer?.invalidate()
+        timer = nil
+        let running = CIActivity.running(runsByRepo.values.flatMap { $0 })
+        guard shouldPoll else {
+            activities.clear(kindOf: .ciRunning(count: 0))
+            return
+        }
+        if let running {
+            activities.post(running)
+        } else {
+            activities.clear(kindOf: .ciRunning(count: 0))
+        }
+        guard !inFlight else { return }
+        let interval = CIPolling.interval(hasRunning: running != nil, visible: viewers.isActive)
+        let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in self?.refresh() }
+        timer.tolerance = interval / 10
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    /// Runs on `queue`.
+    private func load(folder: URL, previous: [String: [CIRun]], choose: ([String]) -> [String]) -> LoadResult {
+        guard let gh = GhCommand.locate() else {
+            return LoadResult(phase: .ghMissing, runsByRepo: [:], read: [], wasFull: true)
+        }
+        let folders = RepoScanner.repos(in: folder)
+        remotes = remotes.filter { folders.contains($0.key) }
         // Two clones of one repository are asked about once.
         var repos: [GitHubRepo] = []
-        for url in RepoScanner.repos(in: folder) {
-            guard let remote = CommandRunner.run(GitCommand.originURL(repo: url)),
-                  let repo = GitHubRemote.parse(remote), !repos.contains(repo) else { continue }
+        for url in folders {
+            if remotes[url] == nil {
+                // updateValue keeps a nil result: "not on GitHub" is remembered too.
+                remotes.updateValue(CommandRunner.run(GitCommand.originURL(repo: url)).flatMap(GitHubRemote.parse), forKey: url)
+            }
+            guard let repo = remotes[url] ?? nil, !repos.contains(repo) else { continue }
             repos.append(repo)
         }
 
+        let chosen = Set(choose(repos.map(\.slug)))
+        let asked = repos.filter { chosen.contains($0.slug) }
         let lock = NSLock()
         var fetched: [String: [CIRun]] = [:]
-        DispatchQueue.concurrentPerform(iterations: repos.count) { index in
-            let repo = repos[index]
+        DispatchQueue.concurrentPerform(iterations: asked.count) { index in
+            let repo = asked[index]
             guard let output = CommandRunner.run(GhCommand.runList(repo, executable: gh)),
-                  let runs = GhRunParser.parse(output, repo: repo.name) else { return }
+                  let runs = GhRunParser.parse(output, repo: repo) else { return }
             lock.lock()
             fetched[repo.slug] = runs
             lock.unlock()
@@ -99,9 +209,45 @@ final class CIService: ObservableObject {
         let phase = CIPhase.resolve(
             ghFound: true,
             repoCount: repos.count,
-            loadedAny: !fetched.isEmpty,
+            // A partial look that failed keeps showing what the full one found.
+            loadedAny: !fetched.isEmpty || (asked.count < repos.count && !runsByRepo.isEmpty),
             runs: CIRunSelection.visible(runsByRepo)
         )
-        return (phase, runsByRepo)
+        return LoadResult(phase: phase, runsByRepo: runsByRepo, read: Set(fetched.keys), wasFull: asked.count == repos.count)
+    }
+
+    // MARK: - Re-run
+
+    func isArmed(_ run: CIRun) -> Bool {
+        confirmation.isArmed(String(run.id), now: now)
+    }
+
+    /// First click arms the row, the second (within 3 s) re-runs the failed jobs.
+    func tapRerun(_ run: CIRun) {
+        guard run.canRerun, !rerunning.contains(run.id) else { return }
+        now = Date()
+        rerunFailed.remove(run.id)
+        guard confirmation.tap(String(run.id), now: now) else {
+            // Redraw once the confirmation runs out, so the button goes back to "↻".
+            DispatchQueue.main.asyncAfter(deadline: .now() + StopConfirmation.window + 0.1) { [weak self] in
+                self?.now = Date()
+            }
+            return
+        }
+        rerunning.insert(run.id)
+        // Not on `queue`: a click must not wait behind a slow look.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let ok = GhCommand.locate().flatMap { CommandRunner.run(GhCommand.rerun(run, executable: $0)) } != nil
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.rerunning.remove(run.id)
+                guard ok else {
+                    self.rerunFailed.insert(run.id)
+                    return
+                }
+                // GitHub takes a moment to queue the jobs again.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.refresh() }
+            }
+        }
     }
 }

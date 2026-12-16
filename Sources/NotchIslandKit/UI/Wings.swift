@@ -68,6 +68,13 @@ struct ActivityWings: View {
             Image(systemName: transition == .focusEnded ? "cup.and.saucer.fill" : "brain.head.profile")
                 .foregroundStyle(transition == .focusEnded ? .green : .red)
                 .symbolEffect(.bounce, value: activity)
+        case .ciFailed:
+            Image(systemName: "xmark.octagon.fill")
+                .foregroundStyle(.red)
+                .symbolEffect(.bounce, value: activity)
+        case .ciRunning:
+            // Static on purpose: a spinner would redraw for as long as the build runs.
+            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.yellow)
         case .nowPlaying:
             if let artwork {
                 thumbnail(artwork)
@@ -142,6 +149,16 @@ struct ActivityWings: View {
                 .foregroundStyle(transition == .focusEnded ? .green : .red)
                 .lineLimit(1)
                 .fixedSize()
+        case .ciFailed(let repo, let count):
+            Text(count > 1 ? "\(count) failed" : repo)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.red)
+                .truncationMode(.tail)
+        case .ciRunning(let count):
+            Text(verbatim: "CI " + String(count))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.yellow)
+                .monospacedDigit()
         case .nowPlaying(let isPlaying):
             EqualizerBars(isPlaying: isPlaying)
         case .downloaded:

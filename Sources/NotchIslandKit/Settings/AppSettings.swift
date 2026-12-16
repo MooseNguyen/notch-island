@@ -20,6 +20,7 @@ final class AppSettings: ObservableObject {
         static let showOnAllDisplays = "showOnAllDisplays"
         static let pinnedShortcuts = "pinnedShortcuts"
         static let checkForUpdates = "checkForUpdates"
+        static let ciWatchInBackground = "ciWatchInBackground"
     }
 
     private let defaults: UserDefaults
@@ -45,6 +46,8 @@ final class AppSettings: ObservableObject {
     @Published var pinnedShortcuts: [String] { didSet { defaults.set(pinnedShortcuts, forKey: Key.pinnedShortcuts) } }
     /// Release builds look for a newer version on GitHub once a day.
     @Published var checkForUpdates: Bool { didSet { defaults.set(checkForUpdates, forKey: Key.checkForUpdates) } }
+    /// Watch GitHub Actions runs while no CI card is open, for the closed notch and failure alerts.
+    @Published var ciWatchInBackground: Bool { didSet { defaults.set(ciWatchInBackground, forKey: Key.ciWatchInBackground) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -68,6 +71,7 @@ final class AppSettings: ObservableObject {
         timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
         batteryAlerts = defaults.object(forKey: Key.batteryAlerts) as? Bool ?? true
         checkForUpdates = defaults.object(forKey: Key.checkForUpdates) as? Bool ?? true
+        ciWatchInBackground = defaults.object(forKey: Key.ciWatchInBackground) as? Bool ?? true
         batteryAlertPercent = min(50, max(10, defaults.object(forKey: Key.batteryAlertPercent) as? Int ?? 20))
         devFolder = defaults.string(forKey: Key.devFolder) ?? NSHomeDirectory() + "/Dev"
         showOnAllDisplays = defaults.object(forKey: Key.showOnAllDisplays) as? Bool ?? true

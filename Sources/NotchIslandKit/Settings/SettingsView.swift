@@ -76,6 +76,10 @@ struct SettingsView: View {
                         Button("Choose…", action: chooseDevFolder)
                     }
                 }
+                Toggle("Watch CI in the background", isOn: $settings.ciWatchInBackground)
+                Text("Shows running builds on the closed notch and warns when one fails. Needs the GitHub CLI (gh).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("World Clock") {

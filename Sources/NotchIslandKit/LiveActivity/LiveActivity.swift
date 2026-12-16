@@ -41,6 +41,8 @@ enum LiveActivity: Equatable {
     case downloaded(name: String)
     /// A timer phase just ran out.
     case timerAlert(Pomodoro.Transition)
+    /// GitHub Actions runs just failed; `repo` is the newest one's.
+    case ciFailed(repo: String, count: Int)
     case batteryAlert(BatteryAlert)
     /// A newer release is out (shown once per version).
     case update(version: String)
@@ -53,6 +55,8 @@ enum LiveActivity: Equatable {
     case pomodoro(isFocus: Bool, remaining: TimeInterval, paused: Bool = false)
     /// `fraction` is known only for Safari downloads.
     case download(name: String, bytes: Int64, fraction: Double? = nil)
+    /// GitHub Actions runs queued or in progress.
+    case ciRunning(count: Int)
     /// Music playing in Spotify or Music; the quietest activity.
     case nowPlaying(isPlaying: Bool)
 
@@ -63,24 +67,26 @@ enum LiveActivity: Equatable {
         case .shared: return 1
         case .downloaded: return 2
         case .timerAlert: return 3
-        case .batteryAlert: return 4
-        case .update: return 5
-        case .microphone(.cannotMute): return 6
-        case .microphone(.muted): return 7
-        case .inUse(.camera): return 8
-        case .inUse(.microphone): return 9
-        case .power: return 10
-        case .meeting: return 11
-        case .pomodoro: return 12
-        case .download: return 13
-        case .nowPlaying: return 14
+        case .ciFailed: return 4
+        case .batteryAlert: return 5
+        case .update: return 6
+        case .microphone(.cannotMute): return 7
+        case .microphone(.muted): return 8
+        case .inUse(.camera): return 9
+        case .inUse(.microphone): return 10
+        case .power: return 11
+        case .meeting: return 12
+        case .pomodoro: return 13
+        case .download: return 14
+        case .ciRunning: return 15
+        case .nowPlaying: return 16
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
         switch self {
-        case .capture, .shared, .timerAlert, .batteryAlert, .update, .microphone, .inUse: return true
+        case .capture, .shared, .timerAlert, .ciFailed, .batteryAlert, .update, .microphone, .inUse: return true
         default: return false
         }
     }

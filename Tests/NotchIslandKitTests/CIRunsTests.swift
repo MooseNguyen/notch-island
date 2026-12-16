@@ -37,11 +37,12 @@ struct GhRunParserTests {
     """
 
     @Test func readsEveryField() throws {
-        let runs = try #require(GhRunParser.parse(json, repo: "r"))
+        let runs = try #require(GhRunParser.parse(json, repo: GitHubRepo(owner: "o", name: "r")))
         #expect(runs.count == 4)
         let done = runs[2]
         #expect(done.id == 2)
         #expect(done.repo == "r")
+        #expect(done.slug == "o/r")
         #expect(done.workflow == "CI")
         #expect(done.branch == "main")
         #expect(done.title == "Keep pinned clips on top")
@@ -64,14 +65,14 @@ struct GhRunParserTests {
         #expect(state("completed", "timed_out") == .failure)
         #expect(state("completed", "startup_failure") == .failure)
         #expect(state("completed", "action_required") == .failure)
-        #expect(state("completed", "cancelled") == .neutral)
+        #expect(state("completed", "cancelled") == .cancelled)
         #expect(state("completed", "skipped") == .neutral)
         #expect(state("completed", "something_new") == .neutral)
     }
 
     @Test func invalidJSONIsAFailureNotAnEmptyList() {
-        #expect(GhRunParser.parse("gh: not logged in", repo: "r") == nil)
-        #expect(GhRunParser.parse("[]", repo: "r") == [])
+        #expect(GhRunParser.parse("gh: not logged in", repo: GitHubRepo(owner: "o", name: "r")) == nil)
+        #expect(GhRunParser.parse("[]", repo: GitHubRepo(owner: "o", name: "r")) == [])
     }
 
     @Test func dropsRunsThatDoNotLinkToGitHub() throws {
@@ -80,13 +81,13 @@ struct GhRunParserTests {
          {"conclusion":"success","createdAt":"2026-12-16T07:10:39Z","databaseId":8,"displayTitle":"x","headBranch":"main","status":"completed","url":"http://github.com/o/r/actions/runs/8","workflowName":"CI"},
          {"conclusion":"success","createdAt":"not a date","databaseId":7,"displayTitle":"x","headBranch":"main","status":"completed","url":"https://github.com/o/r/actions/runs/7","workflowName":"CI"}]
         """
-        #expect(try #require(GhRunParser.parse(tampered, repo: "r")).isEmpty)
+        #expect(try #require(GhRunParser.parse(tampered, repo: GitHubRepo(owner: "o", name: "r"))).isEmpty)
     }
 }
 
 struct CIRunSelectionTests {
     func run(_ id: Int, _ repo: String, _ state: CIRunState, at seconds: Double) -> CIRun {
-        CIRun(id: id, repo: repo, workflow: "CI", branch: "main", title: "t\(id)", state: state,
+        CIRun(id: id, repo: repo, slug: "o/" + repo, workflow: "CI", branch: "main", title: "t\(id)", state: state,
               createdAt: unixDate(seconds), url: githubURL(id))
     }
 
@@ -133,7 +134,7 @@ struct GhCommandTests {
 }
 
 struct CIPhaseTests {
-    let runs = [CIRun(id: 1, repo: "r", workflow: "CI", branch: "main", title: "t", state: .success,
+    let runs = [CIRun(id: 1, repo: "r", slug: "o/r", workflow: "CI", branch: "main", title: "t", state: .success,
                       createdAt: unixDate(0), url: githubURL(1))]
 
     @Test func missingGhComesFirst() {

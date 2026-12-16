@@ -7,8 +7,8 @@ import SwiftUI
 /// `–_–` after a minute without pointer movement. Live activities change the expression
 /// (see `FaceMood.resolve`): surprised on a capture, a wink when files are sent or a download
 /// finishes, a bounce when focus ends, a squint when the break ends, droopy when a battery is
-/// low, green when charging, wide eyes before a meeting, a nod while music plays, and a
-/// sideways look while the timer is paused.
+/// low, green when charging, wide eyes before a meeting, a nod while music plays, a
+/// sideways look while the timer is paused, and a red head shake when a CI build fails.
 /// One slow task drives blinks, glances and the sleep check; nothing redraws on a timer otherwise.
 /// The eyes, reacting to the current live activity. Only this small view watches the
 /// activities, so a Pomodoro tick (every second) doesn't re-evaluate the whole open notch.
@@ -44,6 +44,7 @@ struct IslandEyes: View {
         case .celebrating: return Color(red: 1.0, green: 0.82, blue: 0.3)
         case .determined, .alert: return Color(red: 1.0, green: 0.6, blue: 0.25)
         case .tired: return Color(red: 1.0, green: 0.35, blue: 0.35)
+        case .upset: return Color(red: 1.0, green: 0.2, blue: 0.25)
         case .charged: return Color(red: 0.4, green: 0.95, blue: 0.5)
         case .waiting: return Color(red: 1.0, green: 0.9, blue: 0.45)
         }
@@ -109,7 +110,7 @@ struct IslandEyes: View {
             lastWake = now
             idleSeconds += Double(elapsed.components.seconds)
 
-            if ![.sleepy, .tired, .wink].contains(mood) {
+            if ![.sleepy, .tired, .wink, .upset].contains(mood) {
                 await blink()
                 if Int.random(in: 0..<4) == 0 { await blink() }
             }
@@ -159,6 +160,11 @@ private struct Eye: View {
                 Capsule().fill(tint)
                     .frame(height: 2)
                     .rotationEffect(.degrees(side * -20))
+            case .upset:
+                // Sad slits, outer corners down: "( ╥_╥ )" without the tears.
+                Capsule().fill(tint)
+                    .frame(height: 2)
+                    .rotationEffect(.degrees(side * 20))
             case .tired:
                 // A heavy lid: only the lower half of the eye shows.
                 Ellipse().fill(tint)
@@ -209,7 +215,7 @@ private struct Mouth: View {
                 }
                 .stroke(tint, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                 .frame(width: 7, height: 3)
-            case .tired:
+            case .tired, .upset:
                 // A small frown.
                 Path { path in
                     path.move(to: CGPoint(x: 0, y: 3))
