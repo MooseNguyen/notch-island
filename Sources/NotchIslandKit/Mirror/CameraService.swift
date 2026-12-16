@@ -26,6 +26,9 @@ enum CameraAccess: Equatable {
 final class CameraService: ObservableObject {
     @Published private(set) var access = CameraAccess(rawStatus: AVCaptureDevice.authorizationStatus(for: .video).rawValue)
     @Published private(set) var hasCamera = true
+    /// True from the moment the mirror asks for the camera until its session has stopped, so
+    /// the camera-in-use notice can tell the mirror from other apps.
+    @Published private(set) var isCapturing = false
 
     let session = AVCaptureSession()
     /// AVCaptureSession start/stop block, so they run here; `configured` is only touched here.
@@ -65,13 +68,16 @@ final class CameraService: ObservableObject {
 
     private func apply() {
         let run = access.shouldRun(visible: visible)
+        if run { isCapturing = true }
         queue.async { [weak self] in
             guard let self else { return }
-            if run {
-                guard self.configureIfNeeded() else { return }
+            if run, self.configureIfNeeded() {
                 if !self.session.isRunning { self.session.startRunning() }
-            } else if self.session.isRunning {
-                self.session.stopRunning()
+                return
+            }
+            if self.session.isRunning { self.session.stopRunning() }
+            DispatchQueue.main.async {
+                if !self.access.shouldRun(visible: self.visible) || !self.hasCamera { self.isCapturing = false }
             }
         }
     }

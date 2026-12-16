@@ -242,3 +242,14 @@ func runConcurrently(_ count: Int, _ work: @escaping (Int) -> String?) -> [Strin
     group.wait()
     return results
 }
+
+/// Hands out a canned answer and counts the requests.
+final class FakeReleases {
+    var answer: String? = #"{"tag_name":"v1.1.0","draft":false,"prerelease":false}"#
+    private(set) var requests = 0
+
+    func fetch(_ completion: @escaping (Data?) -> Void) {
+        requests += 1
+        completion(answer.map(utf8))
+    }
+}

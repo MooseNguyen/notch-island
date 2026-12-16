@@ -35,6 +35,8 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 if [[ -n "${VERSION:-}" ]]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${BUILD_NUMBER:-1}" "$APP/Contents/Info.plist"
+  # Marks a release build: only these check GitHub for a newer version on their own.
+  /usr/libexec/PlistBuddy -c "Add :NotchIslandReleaseBuild bool true" "$APP/Contents/Info.plist"
 fi
 
 # Now playing for every player (YouTube in a browser, Podcasts…): see Vendor/mediaremote-adapter/VENDOR.md.

@@ -6,6 +6,7 @@ struct SettingsView: View {
     @ObservedObject var launchAtLogin: LaunchAtLogin
     let hotKeyAvailable: Bool
     let micHotKeyAvailable: Bool
+    @ObservedObject var updates: UpdateService
     @State private var newZone = ""
     @State private var zoneError: String?
 
@@ -36,6 +37,8 @@ struct SettingsView: View {
                 LabeledContent("Toggle the notch", value: HotKey.toggleLabel(available: hotKeyAvailable))
                 LabeledContent("Mute or unmute the microphone", value: HotKey.label("⌃⌥M", available: micHotKeyAvailable))
             }
+
+            UpdatesSection(updates: updates, settings: settings)
 
             Section("Tabs") {
                 ForEach(DockTab.allCases) { tab in
@@ -138,11 +141,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let launchAtLogin = LaunchAtLogin()
     private let hotKeyAvailable: () -> Bool
     private let micHotKeyAvailable: () -> Bool
+    private let updates: UpdateService
     /// The app in front before Settings opened; it gets the focus back on close.
     private var previousApp: NSRunningApplication?
 
-    init(settings: AppSettings, hotKeyAvailable: @escaping () -> Bool, micHotKeyAvailable: @escaping () -> Bool) {
+    init(settings: AppSettings, updates: UpdateService, hotKeyAvailable: @escaping () -> Bool, micHotKeyAvailable: @escaping () -> Bool) {
         self.settings = settings
+        self.updates = updates
         self.hotKeyAvailable = hotKeyAvailable
         self.micHotKeyAvailable = micHotKeyAvailable
     }
@@ -150,7 +155,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show() {
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(
-                rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin, hotKeyAvailable: hotKeyAvailable(), micHotKeyAvailable: micHotKeyAvailable())
+                rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin, hotKeyAvailable: hotKeyAvailable(), micHotKeyAvailable: micHotKeyAvailable(), updates: updates)
             ))
             window.title = "NotchIsland Settings"
             window.styleMask = [.titled, .closable]

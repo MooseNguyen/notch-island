@@ -55,16 +55,18 @@ struct ThermalLevel: Equatable {
     }
 }
 
-/// CPU and memory usage, sampled only while someone is looking.
+/// CPU, memory and network use, sampled only while someone is looking.
 final class SystemStats: ObservableObject {
     @Published private(set) var cpuPercent = 0
     @Published private(set) var memoryUsed: UInt64 = 0
     @Published private(set) var thermal = ThermalLevel(ProcessInfo.processInfo.thermalState)
+    @Published private(set) var network = NetworkRate(download: 0, upload: 0)
     let memoryTotal = ProcessInfo.processInfo.physicalMemory
 
     static let interval: TimeInterval = 2
 
     private var previous: CPUTicks?
+    private var previousNetwork: (counters: [UInt16: NetworkCounters], at: TimeInterval)?
     private var timer: Timer?
     private var viewers = 0
 
@@ -72,6 +74,8 @@ final class SystemStats: ObservableObject {
         viewers += 1
         guard timer == nil else { return }
         previous = CPUTicks.read()
+        previousNetwork = nil
+        network = NetworkRate(download: 0, upload: 0)
         sample()
         timer = Timer.scheduledTimer(withTimeInterval: Self.interval, repeats: true) { [weak self] _ in self?.sample() }
         timer?.tolerance = 0.5
@@ -90,6 +94,13 @@ final class SystemStats: ObservableObject {
             previous = current
         }
         memoryUsed = Self.usedMemory() ?? memoryUsed
+        if let counters = NetworkCounters.read() {
+            let now = ProcessInfo.processInfo.systemUptime
+            if let previousNetwork {
+                network = NetworkRate(from: previousNetwork.counters, to: counters, seconds: now - previousNetwork.at)
+            }
+            previousNetwork = (counters, now)
+        }
         thermal = ThermalLevel(ProcessInfo.processInfo.thermalState)
     }
 

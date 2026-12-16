@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import Combine
 
 /// Owns every long-lived service and wires them together. Created once at launch.
 final class AppEnvironment {
@@ -24,14 +25,18 @@ final class AppEnvironment {
     let microphone: MicrophoneService
     let airDrop: AirDropSender
     let nowPlaying: NowPlayingService
+    let updates: UpdateService
+    let deviceUse: DeviceUseService
     /// False when another app already owns the toggle shortcut.
     var hotKeyAvailable = true
     /// False when another app already owns ⌃⌥M.
     private(set) var micHotKeyAvailable = true
     private var micHotKey: HotKey?
     private var quitObserver: NSObjectProtocol?
+    private var cameraObserver: AnyCancellable?
     private lazy var settingsWindow = SettingsWindowController(
         settings: settings,
+        updates: updates,
         hotKeyAvailable: { [unowned self] in self.hotKeyAvailable },
         micHotKeyAvailable: { [unowned self] in self.micHotKeyAvailable }
     )
@@ -52,6 +57,9 @@ final class AppEnvironment {
         nowPlaying = NowPlayingService(activities: activities)
         shortcuts = ShortcutsService(settings: settings)
         microphone = MicrophoneService(activities: activities)
+        updates = UpdateService(settings: settings, activities: activities)
+        let camera = camera
+        deviceUse = DeviceUseService(activities: activities, ownCameraActive: { camera.isCapturing })
     }
 
     func startServices() {
@@ -78,6 +86,9 @@ final class AppEnvironment {
         }
         screenshots.start()
         downloads.start()
+        updates.start()
+        deviceUse.start()
+        cameraObserver = camera.$isCapturing.removeDuplicates().sink { [weak self] _ in self?.deviceUse.scheduleRefresh() }
         batteryAlerts = BatteryAlertService(power: power, bluetooth: bluetooth, settings: settings, activities: activities)
     }
 

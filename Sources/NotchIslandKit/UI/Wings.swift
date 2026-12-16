@@ -87,10 +87,17 @@ struct ActivityWings: View {
                 Image(systemName: "headphones").foregroundStyle(.orange)
                     .symbolEffect(.pulse)
             }
+        case .update:
+            Image(systemName: "sparkles")
+                .foregroundStyle(.mint)
+                .symbolEffect(.bounce, value: activity)
         case .microphone(let notice):
             Image(systemName: "mic.slash.fill")
                 .foregroundStyle(notice == .muted ? .red : .orange)
                 .symbolEffect(.bounce, value: activity)
+        case .inUse(let device):
+            Image(systemName: device == .camera ? "video.fill" : "mic.fill")
+                .foregroundStyle(device == .camera ? .green : .orange)
         case .power(let charging, _):
             Image(systemName: charging ? "bolt.fill" : "powerplug")
                 .foregroundStyle(charging ? .green : .white.opacity(0.7))
@@ -129,10 +136,22 @@ struct ActivityWings: View {
             case .macFull: Text("Full")
             case .macLow(let percent), .deviceLow(_, let percent): Text(verbatim: String(percent) + "%").monospacedDigit()
             }
+        case .update(let version):
+            Text("Update " + version)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.mint)
+                .lineLimit(1)
+                .fixedSize()
         case .microphone(let notice):
             Text(notice == .muted ? "Mic off" : "Can't mute")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(notice == .muted ? .red : .orange)
+                .fixedSize()
+        case .inUse(let device):
+            Text(device == .camera ? "Camera on" : "Mic on")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(device == .camera ? .green : .orange)
+                .lineLimit(1)
                 .fixedSize()
         case .power(_, let percent):
             Text("\(percent)%").monospacedDigit()

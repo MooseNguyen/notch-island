@@ -19,6 +19,11 @@ enum MicNotice: Equatable {
     static let cannotMuteSeconds: TimeInterval = 2.4
 }
 
+/// A capture device another app is using right now.
+enum DeviceUse: Equatable {
+    case camera, microphone
+}
+
 extension Pomodoro.Transition {
     /// How long the "phase ended" wing stays up.
     static let displaySeconds: TimeInterval = 5
@@ -34,8 +39,12 @@ enum LiveActivity: Equatable {
     /// A timer phase just ran out.
     case timerAlert(Pomodoro.Transition)
     case batteryAlert(BatteryAlert)
+    /// A newer release is out (shown once per version).
+    case update(version: String)
     /// The microphone is muted (stays up), or the current one can't be muted (brief).
     case microphone(MicNotice)
+    /// Another app is using the camera or recording sound (stays up while it does).
+    case inUse(DeviceUse)
     case power(charging: Bool, percent: Int)
     case meeting(title: String, startsIn: TimeInterval)
     case pomodoro(isFocus: Bool, remaining: TimeInterval, paused: Bool = false)
@@ -52,20 +61,23 @@ enum LiveActivity: Equatable {
         case .downloaded: return 2
         case .timerAlert: return 3
         case .batteryAlert: return 4
-        case .microphone(.cannotMute): return 5
-        case .microphone(.muted): return 6
-        case .power: return 7
-        case .meeting: return 8
-        case .pomodoro: return 9
-        case .download: return 10
-        case .nowPlaying: return 11
+        case .update: return 5
+        case .microphone(.cannotMute): return 6
+        case .microphone(.muted): return 7
+        case .inUse(.camera): return 8
+        case .inUse(.microphone): return 9
+        case .power: return 10
+        case .meeting: return 11
+        case .pomodoro: return 12
+        case .download: return 13
+        case .nowPlaying: return 14
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
         switch self {
-        case .capture, .shared, .timerAlert, .batteryAlert, .microphone: return true
+        case .capture, .shared, .timerAlert, .batteryAlert, .update, .microphone, .inUse: return true
         default: return false
         }
     }

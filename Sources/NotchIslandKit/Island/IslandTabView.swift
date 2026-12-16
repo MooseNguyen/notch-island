@@ -278,6 +278,19 @@ private struct SystemCard: View {
                     Spacer()
                     Text("Thermal").font(.system(size: 10)).foregroundStyle(Theme.secondaryText)
                 }
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.down").foregroundStyle(.green)
+                    Text(NetworkRate.label(stats.network.download))
+                    Spacer(minLength: 4)
+                    Image(systemName: "arrow.up").foregroundStyle(.blue)
+                    Text(NetworkRate.label(stats.network.upload))
+                }
+                .font(.system(size: 10, weight: .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Network")
+                .accessibilityValue("Download \(NetworkRate.label(stats.network.download)), upload \(NetworkRate.label(stats.network.upload))")
             }
         }
         .onAppear(perform: stats.beginWatching)

@@ -19,6 +19,7 @@ final class AppSettings: ObservableObject {
         static let devFolder = "devFolder"
         static let showOnAllDisplays = "showOnAllDisplays"
         static let pinnedShortcuts = "pinnedShortcuts"
+        static let checkForUpdates = "checkForUpdates"
     }
 
     private let defaults: UserDefaults
@@ -42,6 +43,8 @@ final class AppSettings: ObservableObject {
     @Published var showOnAllDisplays: Bool { didSet { defaults.set(showOnAllDisplays, forKey: Key.showOnAllDisplays) } }
     /// Identifiers of the shortcuts pinned in the Tools tab (at most `ShortcutPins.limit`).
     @Published var pinnedShortcuts: [String] { didSet { defaults.set(pinnedShortcuts, forKey: Key.pinnedShortcuts) } }
+    /// Release builds look for a newer version on GitHub once a day.
+    @Published var checkForUpdates: Bool { didSet { defaults.set(checkForUpdates, forKey: Key.checkForUpdates) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -64,6 +67,7 @@ final class AppSettings: ObservableObject {
         screenshotsToTray = defaults.object(forKey: Key.screenshotsToTray) as? Bool ?? true
         timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
         batteryAlerts = defaults.object(forKey: Key.batteryAlerts) as? Bool ?? true
+        checkForUpdates = defaults.object(forKey: Key.checkForUpdates) as? Bool ?? true
         batteryAlertPercent = min(50, max(10, defaults.object(forKey: Key.batteryAlertPercent) as? Int ?? 20))
         devFolder = defaults.string(forKey: Key.devFolder) ?? NSHomeDirectory() + "/Dev"
         showOnAllDisplays = defaults.object(forKey: Key.showOnAllDisplays) as? Bool ?? true

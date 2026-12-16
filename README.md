@@ -4,8 +4,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
 
 - **Closed:** a black pill around the notch. Its wings show the volume/brightness HUD or
   a live activity (copy/screenshot, files sent with AirDrop, download in progress or done,
-  Pomodoro, low battery or fully charged, microphone muted, charger plugged, meeting soon,
-  music playing with its cover). Downloads show a percentage for Safari and the size so far for other browsers.
+  Pomodoro, low battery or fully charged, a new version out, microphone muted, camera or
+  microphone in use by another app, charger plugged, meeting soon, music playing with its
+  cover). Downloads show a percentage for Safari and the size so far for other browsers.
   A small face that follows the pointer sits in a band under the notch and reacts to these
   events: surprised on a capture, a wink when files are sent or a download finishes, a hop
   when focus ends, a squint when the break ends, droopy when a battery is low, green while
@@ -21,7 +22,7 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     recently changed repository), Clock & Weather (the weather where you are: icon,
     temperature, condition and today's high/low; below it the local time and one other city), today's
     counts, Now Playing (cover, play/pause/skip and the sound output as a menu; click the
-    song to open the Music tab), CPU/RAM and thermal level, next meeting countdown with a Join button for video calls.
+    song to open the Music tab), CPU/RAM, thermal level and network speed, next meeting countdown with a Join button for video calls.
   - Clipboard: searchable history cards; recording can be paused.
   - Tray: parked files with Quick Look previews; new screenshots are added automatically
     (can be turned off in Settings). An AirDrop box sits on the right: drag files over it to
@@ -69,6 +70,11 @@ Download `NotchIsland-x.y.z.zip` from the repository's **Releases** page and che
 against the `.sha256` file next to it (`shasum -a 256 NotchIsland-x.y.z.zip`). The app is not
 signed or notarized by Apple: after unzipping, right-click **NotchIsland.app** and choose
 **Open** the first time.
+
+Release builds check GitHub once a day for a newer version (Settings → Updates; the switch
+turns it off). When one is out, the notch shows "Update x.y.z" once and Settings links to
+its Releases page; the app never downloads or installs anything itself. Builds from source
+check only when you press **Check Now**.
 
 ## Build, test, run
 
@@ -118,6 +124,13 @@ asks for an approximate location (about 1 km), rounds it to two decimals and sen
 that to [Open-Meteo](https://open-meteo.com) over https (no key, no cookies). This is the
 only request the app makes with your data; nothing about it is stored on disk.
 
+Updates: release builds ask `api.github.com` for this repository's latest release once a
+day, without credentials or cookies; GitHub sees the request's IP address and nothing else.
+
+"Camera on" / "Mic on": the notch shows a green or orange notice while another app uses
+the camera or records sound (CoreMediaIO and CoreAudio report this without any permission;
+the Mirror card's own camera is left out). Nothing is recorded or stored.
+
 Shortcuts run through Apple's `/usr/bin/shortcuts`, by identifier, so a shortcut's name can
 never be read as an option. A shortcut may ask for its own permissions when it runs.
 
@@ -163,8 +176,8 @@ Tests/NotchIslandKitTests/            pure-logic tests
   inside it. While closed it ignores mouse events so the menu bar underneath stays
   clickable; pointer tracking runs through global event monitors.
 - **Cheap when idle.** Brightness is polled every 0.3 s (one private call); downloads use a
-  file-system event source and only poll while a partial file exists; CPU/memory sampling
-  runs only while the Island tab is visible; the eyes redraw only when the pointer moves
+  file-system event source and only poll while a partial file exists; CPU, memory and network
+  sampling runs only while the Island tab is visible; the eyes redraw only when the pointer moves
   and once per blink.
 - **Secrets.** Pasteboard entries marked concealed/transient (password managers) are never
   read. Text that looks like a token, key, JWT or card number is masked in the list and
