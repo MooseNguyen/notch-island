@@ -23,7 +23,11 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     temperature, condition and today's high/low; below it the local time and one other city), today's
     counts, Now Playing (cover, play/pause/skip and the sound output as a menu; click the
     song to open the Music tab), CPU/RAM, thermal level and network speed, next meeting countdown with a Join button for video calls.
-  - Clipboard: searchable history cards; recording can be paused.
+  - Clipboard: searchable history cards; recording can be paused. Image cards have
+    **Copy Text** (hover button or right-click), and so do images in the Tray (right-click):
+    Apple's Vision reads the text on this Mac (Vietnamese and English preferred, other
+    languages detected), copies it, and it joins the history as a new entry. No image
+    leaves the Mac.
   - Tray: parked files with Quick Look previews; new screenshots are added automatically
     (can be turned off in Settings). An AirDrop box sits on the right: drag files over it to
     see what will be sent, drop them to send them without keeping them (once sent, the box

@@ -9,7 +9,7 @@ final class ClipboardService: ObservableObject {
 
     static let pollInterval: TimeInterval = 0.6
 
-    private let pasteboard = NSPasteboard.general
+    private let pasteboard: NSPasteboard
     private let activities: LiveActivityCenter
     private let settings: AppSettings
     private let directory: URL
@@ -22,7 +22,9 @@ final class ClipboardService: ObservableObject {
 
     private var pinnedFile: URL { directory.appendingPathComponent("pinned.json") }
 
-    init(activities: LiveActivityCenter, settings: AppSettings, directory: URL = SupportDirectory.folder("clipboard")) {
+    init(activities: LiveActivityCenter, settings: AppSettings, directory: URL = SupportDirectory.folder("clipboard"),
+         pasteboard: NSPasteboard = .general) {
+        self.pasteboard = pasteboard
         self.activities = activities
         self.settings = settings
         self.directory = directory
@@ -62,6 +64,20 @@ final class ClipboardService: ObservableObject {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
         lastChangeCount = pasteboard.changeCount
+    }
+
+    /// Copies text read from an image and records it like any other copy: it shows up at the
+    /// top of the history (secrets masked), unless recording is paused.
+    func copyRecognized(_ text: String) {
+        copy(text: text)
+        guard isRecording, let item = Self.item(forText: text) else { return }
+        record(item)
+    }
+
+    /// The file behind a stored image entry.
+    func imageFile(for item: ClipboardItem) -> URL? {
+        guard case .image(let fileName) = item.content else { return nil }
+        return imagesDirectory.appendingPathComponent(fileName)
     }
 
     func togglePin(_ item: ClipboardItem) {
@@ -122,11 +138,15 @@ final class ClipboardService: ObservableObject {
         // Copied files show up as their name; skip them so the history stays about content.
         if pasteboard.types?.contains(.fileURL) == true { return nil }
         if let text = pasteboard.string(forType: .string) {
-            guard ClipboardHistory.accepts(text: text) else { return nil }
-            return .item(ClipboardItem(content: .text(text), date: Date(), sensitive: ClipboardClassifier.isSensitive(text)))
+            return Self.item(forText: text).map(Copy.item)
         }
         guard let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff) else { return nil }
         return .image(data)
+    }
+
+    private static func item(forText text: String) -> ClipboardItem? {
+        guard ClipboardHistory.accepts(text: text) else { return nil }
+        return ClipboardItem(content: .text(text), date: Date(), sensitive: ClipboardClassifier.isSensitive(text))
     }
 
     /// Encodes and saves a copied image in the background, then adds it to the history.

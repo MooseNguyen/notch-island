@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct TrayTabView: View {
     @ObservedObject var store: TrayStore
     let airDrop: AirDropSender
+    let clipboard: ClipboardService
 
     var body: some View {
         HStack(spacing: 10) {
@@ -24,7 +25,7 @@ struct TrayTabView: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 112), spacing: 8)], spacing: 8) {
                         ForEach(store.items) { item in
-                            TrayCard(item: item, onAirDrop: { airDrop.send([item.url]) }) { store.remove(item) }
+                            TrayCard(item: item, clipboard: clipboard, onAirDrop: { airDrop.send([item.url]) }) { store.remove(item) }
                         }
                     }
                 }
@@ -213,10 +214,12 @@ private struct AirDropBoxDropDelegate: DropDelegate {
 
 private struct TrayCard: View {
     let item: TrayItem
+    let clipboard: ClipboardService
     let onAirDrop: () -> Void
     let onRemove: () -> Void
     @State private var hovering = false
     @State private var thumbnail: NSImage?
+    @State private var grab: TextGrabStatus?
 
     private static let previewSize = CGSize(width: 96, height: 60)
 
@@ -225,11 +228,19 @@ private struct TrayCard: View {
             preview
                 .frame(width: Self.previewSize.width, height: Self.previewSize.height)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-            Text(item.name)
-                .font(.system(size: 10, weight: .semibold))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .truncationMode(.middle)
+            if let grab {
+                Text(grab.message)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(grab.color)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text(item.name)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .truncationMode(.middle)
+            }
         }
         .padding(8)
         .frame(width: 112, height: 108, alignment: .top)
@@ -255,6 +266,13 @@ private struct TrayCard: View {
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
         .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
         .task(id: item.path) { thumbnail = await TrayPreview.thumbnail(for: item.url, size: Self.previewSize) }
+        .contextMenu {
+            if isImage {
+                Button("Copy Text", action: copyText).disabled(grab == .reading)
+            }
+            Button("Send with AirDrop", action: onAirDrop)
+            Button("Remove from Tray", action: onRemove)
+        }
         .help("Drag out, or double-click to open")
         .accessibilityElement(children: .combine)
         .accessibilityLabel(item.name)
@@ -262,6 +280,14 @@ private struct TrayCard: View {
         .accessibilityAction(named: "Open") { NSWorkspace.shared.open(item.url) }
         .accessibilityAction(named: "Send with AirDrop", onAirDrop)
         .accessibilityAction(named: "Remove from tray", onRemove)
+        .accessibilityAction(named: "Copy Text") { if isImage { copyText() } }
+    }
+
+    private var isImage: Bool { TrayPreview.isImage(path: item.path) }
+
+    private func copyText() {
+        guard isImage, grab != .reading else { return }
+        TextGrab.copyText(from: item.url, into: clipboard) { grab = $0 }
     }
 
     @ViewBuilder private var preview: some View {

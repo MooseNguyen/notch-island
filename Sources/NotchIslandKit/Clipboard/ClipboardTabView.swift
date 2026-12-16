@@ -94,13 +94,16 @@ private struct ClipboardCard: View {
     let onCopy: () -> Void
     let onTransformed: () -> Void
     @State private var hovering = false
+    @State private var grab: TextGrabStatus?
 
     var body: some View {
         Button(action: onCopy) {
             VStack(alignment: .leading, spacing: 4) {
                 content
                 Spacer(minLength: 0)
-                if copied {
+                if let grab {
+                    Text(grab.message).font(.system(size: 10, weight: .bold)).foregroundStyle(grab.color)
+                } else if copied {
                     Text("Copied").font(.system(size: 10, weight: .bold)).foregroundStyle(.green)
                 }
             }
@@ -116,6 +119,11 @@ private struct ClipboardCard: View {
         .overlay(alignment: .topTrailing) {
             if hovering || item.pinned {
                 HStack(spacing: 0) {
+                    if hovering, isImage {
+                        IconButton(symbol: "text.viewfinder", label: "Copy Text", action: copyText)
+                            .disabled(grab == .reading)
+                            .help("Copy the text in this image")
+                    }
                     if hovering {
                         IconButton(symbol: "xmark", label: "Remove") { service.remove(item) }
                     }
@@ -132,6 +140,14 @@ private struct ClipboardCard: View {
         .help("Click to copy")
         .accessibilityLabel(item.accessibilityText)
         .accessibilityHint("Copies to the clipboard")
+        .accessibilityAction(named: "Copy Text") { if isImage { copyText() } }
+    }
+
+    private var isImage: Bool { service.imageFile(for: item) != nil }
+
+    private func copyText() {
+        guard let file = service.imageFile(for: item), grab != .reading else { return }
+        TextGrab.copyText(from: file, into: service) { grab = $0 }
     }
 
     @ViewBuilder private var content: some View {
@@ -155,6 +171,9 @@ private struct ClipboardCard: View {
     }
 
     @ViewBuilder private var menu: some View {
+        if isImage {
+            Button("Copy Text", action: copyText).disabled(grab == .reading)
+        }
         if let text = item.text, !item.sensitive {
             Menu("Convert and Copy") {
                 TransformMenuItems(text: text) { output in

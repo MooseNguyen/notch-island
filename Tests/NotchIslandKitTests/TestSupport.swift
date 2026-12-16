@@ -253,3 +253,35 @@ final class FakeReleases {
         completion(answer.map(utf8))
     }
 }
+
+/// Black text on white, large enough for Vision to read reliably.
+func renderText(_ text: String) -> CGImage {
+    let size = NSSize(width: 900, height: 160)
+    let image = NSImage(size: size, flipped: false) { rect in
+        NSColor.white.setFill()
+        rect.fill()
+        (text as NSString).draw(at: NSPoint(x: 30, y: 50), withAttributes: [
+            .font: NSFont.systemFont(ofSize: 56, weight: .regular),
+            .foregroundColor: NSColor.black,
+        ])
+        return true
+    }
+    var rect = NSRect(origin: .zero, size: size)
+    return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)!
+}
+
+func writePNG(_ image: CGImage, named name: String, in directory: URL) -> URL {
+    let url = directory.appendingPathComponent(name)
+    let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+    try! png.write(to: url)
+    return url
+}
+
+/// A pasteboard of its own, so tests never touch the user's clipboard.
+func privatePasteboard() -> NSPasteboard {
+    NSPasteboard(name: NSPasteboard.Name("dev.notchisland.tests." + UUID().uuidString))
+}
+
+func pasteboardString(_ pasteboard: NSPasteboard) -> String? {
+    pasteboard.string(forType: .string)
+}
