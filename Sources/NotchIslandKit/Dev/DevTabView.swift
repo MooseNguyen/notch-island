@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// Listening ports on the left, git repositories of the Dev folder on the right.
+/// Listening ports, git repositories of the Dev folder and their GitHub Actions runs.
 struct DevTabView: View {
     @ObservedObject var service: DevService
+    let ci: CIService
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Card { ports }
-                .frame(width: 320)
+                .frame(width: 240)
             Card { repos }
+            Card { CIRunsCard(service: ci) }
+                .frame(width: 300)
         }
         .onAppear { service.setVisible(true) }
         .onDisappear { service.setVisible(false) }

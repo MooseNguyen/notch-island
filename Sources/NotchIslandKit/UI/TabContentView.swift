@@ -22,7 +22,7 @@ struct TabContentView: View {
             case .music:
                 MusicTabView(nowPlaying: environment.nowPlaying, audio: environment.audioOutput)
             case .dev:
-                DevTabView(service: environment.dev)
+                DevTabView(service: environment.dev, ci: environment.ci)
             case .tools:
                 ToolsTabView(
                     model: model,

@@ -80,6 +80,10 @@ enum GitCommand {
         git(repo, ["log", "-1", "--format=%ct%x00%s"], timeout: 5)
     }
 
+    static func originURL(repo: URL) -> Command {
+        git(repo, ["config", "--get", "remote.origin.url"], timeout: 5)
+    }
+
     static func fetch(repo: URL) -> Command {
         var command = git(repo, ["fetch", "--quiet"], timeout: 30)
         command.capturesOutput = false

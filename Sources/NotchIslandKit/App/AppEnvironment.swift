@@ -18,6 +18,7 @@ final class AppEnvironment {
     let quickNotes = QuickNoteStore()
     let toolDrafts = ToolDrafts()
     let dev: DevService
+    let ci: CIService
     let bluetooth = BluetoothService()
     let camera = CameraService()
     let weather = WeatherService()
@@ -57,6 +58,7 @@ final class AppEnvironment {
         calendar = CalendarService(activities: activities)
         downloads = DownloadWatcher(activities: activities)
         dev = DevService(settings: settings)
+        ci = CIService(settings: settings)
         airDrop = AirDropSender(activities: activities)
         nowPlaying = NowPlayingService(activities: activities)
         shortcuts = ShortcutsService(settings: settings)

@@ -296,3 +296,7 @@ func writeText(_ text: String, extraTypes: [String], to pasteboard: NSPasteboard
 func pasteboardTypes(_ pasteboard: NSPasteboard) -> [String] {
     (pasteboard.types ?? []).map(\.rawValue)
 }
+
+func githubURL(_ run: Int) -> URL {
+    URL(string: "https://github.com/o/r/actions/runs/\(run)")!
+}

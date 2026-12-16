@@ -58,7 +58,10 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   - Dev: listening TCP ports (click to open `localhost:PORT`; Stop asks for a second click,
     then sends SIGTERM to your own processes) and the git repositories in a folder
     (default `~/Dev`, set in Settings): branch, changed files, commits to push/pull, last
-    commit, with Fetch, Terminal and Finder buttons. It only refreshes while the tab is open.
+    commit, with Fetch, Terminal and Finder buttons. A CI card lists the GitHub Actions runs
+    of those repositories: every queued or running run, then each repository's latest result
+    (click to open it on GitHub). It needs the [GitHub CLI](https://cli.github.com) installed
+    and signed in (`gh auth login`). It only refreshes while the tab is open (CI every 30 s).
 - Every display gets its own notch (turn off "Show the notch on every display" in Settings
   to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under
   the pointer.
@@ -229,6 +232,10 @@ Tests/NotchIslandKitTests/            pure-logic tests
   and with `GIT_TERMINAL_PROMPT=0` so it never waits for a password. Fetch still uses the
   repository's own remote, SSH and credential settings, like running `git fetch` yourself.
 - Only repositories directly inside the Dev folder are listed (the 8 most recently changed).
+- The CI card reads runs through `gh` (looked up in `/opt/homebrew/bin` and `/usr/local/bin`),
+  so the app never stores a GitHub token. Only repositories whose `origin` is on github.com
+  are shown. If every request fails it can't tell being offline from being signed out, so it
+  says to check both.
 - The Join button only appears for https links to Zoom, Google Meet, Microsoft Teams or
   Webex (taken from the event's URL, location or notes). Other links are ignored on purpose:
   invitations can come from anyone.
