@@ -3,11 +3,11 @@ import Testing
 
 struct NotchInteractionTests {
     @Test func hoverIntoClosedNotchSchedulesOpen() {
-        #expect(NotchInteraction.hoverAction(inside: true, isOpen: false) == .scheduleOpen(0.12))
+        #expect(NotchInteraction.hoverAction(inside: true, isOpen: false) == .scheduleOpen(0.05))
     }
 
     @Test func leavingOpenNotchSchedulesClose() {
-        #expect(NotchInteraction.hoverAction(inside: false, isOpen: true) == .scheduleClose(0.35))
+        #expect(NotchInteraction.hoverAction(inside: false, isOpen: true) == .scheduleClose(0.15))
     }
 
     @Test func returningToOpenNotchCancelsClose() {

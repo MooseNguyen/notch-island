@@ -2,8 +2,8 @@ import Foundation
 
 /// Pure decisions for pointer interaction with the notch.
 enum NotchInteraction {
-    static let hoverOpenDelay: TimeInterval = 0.12
-    static let closeDelay: TimeInterval = 0.35
+    static let hoverOpenDelay: TimeInterval = 0.05
+    static let closeDelay: TimeInterval = 0.15
 
     enum HoverAction: Equatable {
         case none
