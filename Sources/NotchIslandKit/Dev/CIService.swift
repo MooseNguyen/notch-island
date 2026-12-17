@@ -68,7 +68,7 @@ final class CIService: ObservableObject {
             settings.$ciWatchInBackground.dropFirst().sink { [weak self] _ in
                 DispatchQueue.main.async { self?.pollingConditionsChanged() }
             },
-            settings.$devFolder.dropFirst().sink { [weak self] _ in
+            settings.$devFolders.dropFirst().sink { [weak self] _ in
                 DispatchQueue.main.async { self?.refresh() }
             },
         ]
@@ -104,14 +104,14 @@ final class CIService: ObservableObject {
         guard !inFlight else { return }
         inFlight = true
         timer?.invalidate()
-        let folder = URL(fileURLWithPath: settings.devFolder, isDirectory: true)
+        let folders = settings.devFolders.map { URL(fileURLWithPath: $0, isDirectory: true) }
         let previous = runsByRepo
         let building = Set(previous.filter { $0.value.contains { $0.state == .running } }.keys)
         let sinceFullLook = Date().timeIntervalSince(lastFullLook)
         let visible = viewers.isActive
         queue.async { [weak self] in
             guard let self else { return }
-            let result = self.load(folder: folder, previous: previous) { all in
+            let result = self.load(folders: folders, previous: previous) { all in
                 CIPolling.repositoriesToAsk(all, building: building, sinceFullLook: sinceFullLook, visible: visible)
             }
             DispatchQueue.main.async { self.apply(result) }
@@ -172,11 +172,11 @@ final class CIService: ObservableObject {
     }
 
     /// Runs on `queue`.
-    private func load(folder: URL, previous: [String: [CIRun]], choose: ([String]) -> [String]) -> LoadResult {
+    private func load(folders roots: [URL], previous: [String: [CIRun]], choose: ([String]) -> [String]) -> LoadResult {
         guard let gh = GhCommand.locate() else {
             return LoadResult(phase: .ghMissing, runsByRepo: [:], read: [], wasFull: true)
         }
-        let folders = RepoScanner.repos(in: folder)
+        let folders = RepoScanner.repos(in: roots)
         remotes = remotes.filter { folders.contains($0.key) }
         // Two clones of one repository are asked about once.
         var repos: [GitHubRepo] = []

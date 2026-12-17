@@ -7,6 +7,8 @@ struct RepoSnapshot: Identifiable, Equatable {
     /// nil when `git status` failed.
     let status: RepoStatus?
     let lastCommit: LastCommit?
+    /// The name shown on the row; see `RepoLabels`.
+    let label: String
 
     var id: URL { url }
     var name: String { url.lastPathComponent }
@@ -38,12 +40,12 @@ final class DevService: ObservableObject {
 
     init(settings: AppSettings) {
         self.settings = settings
-        folderObserver = settings.$devFolder.dropFirst().sink { [weak self] _ in
+        folderObserver = settings.$devFolders.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.refreshRepos() }
         }
     }
 
-    var folderURL: URL { URL(fileURLWithPath: settings.devFolder, isDirectory: true) }
+    var folderURLs: [URL] { settings.devFolders.map { URL(fileURLWithPath: $0, isDirectory: true) } }
 
     /// Call when the tab appears or disappears.
     private var viewers = ViewerCount()
@@ -135,11 +137,15 @@ final class DevService: ObservableObject {
     func refreshRepos() {
         guard !reposInFlight else { return }
         reposInFlight = true
-        let folder = folderURL
+        let folders = folderURLs
         queue.async { [weak self] in
-            var isDirectory: ObjCBool = false
-            let exists = FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory) && isDirectory.boolValue
-            let snapshots = exists ? RepoScanner.repos(in: folder).map(Self.snapshot) : []
+            let exists = folders.contains { folder in
+                var isDirectory: ObjCBool = false
+                return FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory) && isDirectory.boolValue
+            }
+            let urls = RepoScanner.repos(in: folders)
+            let labels = RepoLabels.labels(for: urls)
+            let snapshots = urls.map { Self.snapshot($0, label: labels[$0] ?? $0.lastPathComponent) }
             DispatchQueue.main.async {
                 self?.reposInFlight = false
                 self?.folderExists = exists
@@ -154,7 +160,7 @@ final class DevService: ObservableObject {
         fetchFailed.remove(repo.url)
         queue.async { [weak self] in
             let ok = CommandRunner.run(GitCommand.fetch(repo: repo.url)) != nil
-            let snapshot = Self.snapshot(repo.url)
+            let snapshot = Self.snapshot(repo.url, label: repo.label)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.fetching.remove(repo.url)
@@ -175,11 +181,12 @@ final class DevService: ObservableObject {
         NSWorkspace.shared.activateFileViewerSelecting([repo.url])
     }
 
-    private static func snapshot(_ url: URL) -> RepoSnapshot {
+    private static func snapshot(_ url: URL, label: String) -> RepoSnapshot {
         RepoSnapshot(
             url: url,
             status: CommandRunner.run(GitCommand.status(repo: url)).flatMap(GitStatusParser.parse),
-            lastCommit: CommandRunner.run(GitCommand.lastCommit(repo: url)).flatMap(GitStatusParser.parseLastCommit)
+            lastCommit: CommandRunner.run(GitCommand.lastCommit(repo: url)).flatMap(GitStatusParser.parseLastCommit),
+            label: label
         )
     }
 }

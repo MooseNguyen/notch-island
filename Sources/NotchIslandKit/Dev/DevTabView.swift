@@ -94,11 +94,11 @@ struct DevTabView: View {
 
     private var repos: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CardTitle(text: "Repos · \(abbreviated(service.folderURL.path))", symbol: "arrow.triangle.branch")
+            CardTitle(text: "Repos · \(foldersTitle)", symbol: "arrow.triangle.branch")
             if !service.folderExists {
-                EmptyTabMessage(symbol: "folder.badge.questionmark", text: "Folder not found. Choose another in Settings.")
+                EmptyTabMessage(symbol: "folder.badge.questionmark", text: "Folders not found. Choose others in Settings.")
             } else if service.repos.isEmpty {
-                EmptyTabMessage(symbol: "folder", text: "No git repositories in this folder.")
+                EmptyTabMessage(symbol: "folder", text: "No git repositories in these folders.")
             } else {
                 ScrollView {
                     VStack(spacing: 6) {
@@ -116,7 +116,7 @@ struct DevTabView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(repo.name).font(.system(size: 12, weight: .bold)).lineLimit(1)
+                    Text(repo.label).font(.system(size: 12, weight: .bold)).lineLimit(1)
                     RepoBadges(repo: repo)
                 }
                 Text(repo.commitLine)
@@ -141,6 +141,12 @@ struct DevTabView: View {
         .frame(minHeight: 30)
     }
 
+
+    /// The folder itself when there is one, else how many.
+    private var foldersTitle: String {
+        let folders = service.folderURLs
+        return folders.count == 1 ? abbreviated(folders[0].path) : "\(folders.count) folders"
+    }
 
     private func abbreviated(_ path: String) -> String {
         let home = NSHomeDirectory()

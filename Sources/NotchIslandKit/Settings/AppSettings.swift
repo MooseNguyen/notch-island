@@ -16,7 +16,9 @@ final class AppSettings: ObservableObject {
         static let batteryAlerts = "batteryAlerts"
         static let batteryAlertPercent = "batteryAlertPercent"
         static let knownTabs = "knownTabs"
-        static let devFolder = "devFolder"
+        static let devFolders = "devFolders"
+        /// The single folder saved before several were allowed.
+        static let legacyDevFolder = "devFolder"
         static let showOnAllDisplays = "showOnAllDisplays"
         static let pinnedShortcuts = "pinnedShortcuts"
         static let checkForUpdates = "checkForUpdates"
@@ -38,8 +40,8 @@ final class AppSettings: ObservableObject {
     @Published var batteryAlerts: Bool { didSet { defaults.set(batteryAlerts, forKey: Key.batteryAlerts) } }
     /// Low-battery warning level for the Mac and Bluetooth devices; the Mac also warns at 10 %.
     @Published var batteryAlertPercent: Int { didSet { defaults.set(batteryAlertPercent, forKey: Key.batteryAlertPercent) } }
-    /// The folder the Dev tab scans for git repositories.
-    @Published var devFolder: String { didSet { defaults.set(devFolder, forKey: Key.devFolder) } }
+    /// The folders the Dev tab scans for git repositories; never empty.
+    @Published var devFolders: [String] { didSet { defaults.set(devFolders, forKey: Key.devFolders) } }
     /// A notch on every display, or only on the notched (else primary) one.
     @Published var showOnAllDisplays: Bool { didSet { defaults.set(showOnAllDisplays, forKey: Key.showOnAllDisplays) } }
     /// Identifiers of the shortcuts pinned in the Tools tab (at most `ShortcutPins.limit`).
@@ -73,7 +75,9 @@ final class AppSettings: ObservableObject {
         checkForUpdates = defaults.object(forKey: Key.checkForUpdates) as? Bool ?? true
         ciWatchInBackground = defaults.object(forKey: Key.ciWatchInBackground) as? Bool ?? true
         batteryAlertPercent = min(50, max(10, defaults.object(forKey: Key.batteryAlertPercent) as? Int ?? 20))
-        devFolder = defaults.string(forKey: Key.devFolder) ?? NSHomeDirectory() + "/Dev"
+        devFolders = defaults.stringArray(forKey: Key.devFolders).flatMap { $0.isEmpty ? nil : $0 }
+            ?? defaults.string(forKey: Key.legacyDevFolder).map { [$0] }
+            ?? [NSHomeDirectory() + "/Dev"]
         showOnAllDisplays = defaults.object(forKey: Key.showOnAllDisplays) as? Bool ?? true
         pinnedShortcuts = Array((defaults.stringArray(forKey: Key.pinnedShortcuts) ?? []).prefix(ShortcutPins.limit))
     }

@@ -70,7 +70,7 @@ struct DevCard: View {
     @ViewBuilder private var latestRepo: some View {
         if let repo = service.repos.first {
             VStack(alignment: .leading, spacing: 4) {
-                Text(repo.name)
+                Text(repo.label)
                     .font(.system(size: 12, weight: .bold))
                     .lineLimit(1)
                 HStack(spacing: 6) {
@@ -83,7 +83,7 @@ struct DevCard: View {
                 latestRun
             }
         } else {
-            Text(service.folderExists ? "No repositories" : "Dev folder not found")
+            Text(service.folderExists ? "No repositories" : "Dev folders not found")
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.secondaryText)
         }

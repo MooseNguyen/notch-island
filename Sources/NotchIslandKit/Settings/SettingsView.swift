@@ -67,15 +67,27 @@ struct SettingsView: View {
             }
 
             Section("Dev") {
-                LabeledContent("Repositories folder") {
+                ForEach(settings.devFolders, id: \.self) { folder in
                     HStack {
-                        Text(settings.devFolder)
+                        Text(folder)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .foregroundStyle(.secondary)
-                        Button("Choose…", action: chooseDevFolder)
+                        Spacer()
+                        Button {
+                            settings.devFolders = DevFolders.removing(folder, from: settings.devFolders)
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(settings.devFolders.count == 1)
+                        .help(settings.devFolders.count == 1 ? "The Dev tab needs at least one folder" : "Stop scanning this folder")
+                        .accessibilityLabel("Remove \(folder)")
                     }
                 }
+                Button("Add Folder…", action: addDevFolder)
+                Text("Repositories directly inside these folders are listed, the 8 most recently changed in all.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Toggle("Watch CI in the background", isOn: $settings.ciWatchInBackground)
                 Text("Shows running builds on the closed notch and warns when one fails. Needs the GitHub CLI (gh).")
                     .font(.caption)
@@ -125,17 +137,17 @@ struct SettingsView: View {
         zoneError = nil
     }
 
-    /// Picks the folder the Dev tab scans. Folders inside Desktop or Documents make macOS
+    /// Adds a folder for the Dev tab to scan. Folders inside Desktop or Documents make macOS
     /// ask for access the first time.
-    private func chooseDevFolder() {
+    private func addDevFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.directoryURL = URL(fileURLWithPath: settings.devFolder)
-        panel.prompt = "Use Folder"
+        panel.directoryURL = settings.devFolders.last.map { URL(fileURLWithPath: $0).deletingLastPathComponent() }
+        panel.prompt = "Add Folder"
         if panel.runModal() == .OK, let url = panel.url {
-            settings.devFolder = url.path
+            settings.devFolders = DevFolders.adding(url.path, to: settings.devFolders)
         }
     }
 }

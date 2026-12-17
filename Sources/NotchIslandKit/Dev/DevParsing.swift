@@ -104,19 +104,29 @@ enum GitStatusParser {
     }
 }
 
-/// Finds git repositories directly inside a folder, most recently changed first.
+/// Finds git repositories directly inside the Dev folders, most recently changed first.
 enum RepoScanner {
+    /// For all folders together, so more folders don't mean more `git` and `gh` calls.
     static let limit = 8
 
     static func repos(in root: URL) -> [URL] {
+        repos(in: [root])
+    }
+
+    static func repos(in roots: [URL]) -> [URL] {
         let fileManager = FileManager.default
-        guard let children = try? fileManager.contentsOfDirectory(
-            at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
-        ) else { return [] }
-        let repos: [(url: URL, changed: Date)] = children.compactMap { folder in
-            let git = folder.appendingPathComponent(".git")
-            guard fileManager.fileExists(atPath: git.path) else { return nil }
-            return (folder, lastChange(of: git))
+        var seen = Set<String>()
+        var repos: [(url: URL, changed: Date)] = []
+        for root in roots {
+            guard let children = try? fileManager.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+            ) else { continue }
+            for folder in children {
+                let git = folder.appendingPathComponent(".git")
+                guard fileManager.fileExists(atPath: git.path),
+                      seen.insert(folder.standardizedFileURL.path).inserted else { continue }
+                repos.append((folder, lastChange(of: git)))
+            }
         }
         return repos.sorted { $0.changed > $1.changed }.prefix(limit).map(\.url)
     }
@@ -159,5 +169,38 @@ enum PortStopper {
     /// Checked right before stopping, in case the process exited and its pid was reused.
     static func isStillListening(_ target: ListeningPort, in current: [ListeningPort]) -> Bool {
         current.contains { $0.pid == target.pid && $0.port == target.port }
+    }
+}
+
+/// Editing the list of Dev folders.
+enum DevFolders {
+    static func adding(_ path: String, to folders: [String]) -> [String] {
+        let path = normalized(path)
+        return folders.map(normalized).contains(path) ? folders : folders + [path]
+    }
+
+    /// The last folder stays: the Dev tab always scans somewhere.
+    static func removing(_ path: String, from folders: [String]) -> [String] {
+        let remaining = folders.filter { $0 != path }
+        return remaining.isEmpty ? folders : remaining
+    }
+
+    private static func normalized(_ path: String) -> String {
+        URL(fileURLWithPath: path).standardizedFileURL.path
+    }
+}
+
+/// Row names for repositories: the folder name, plus its parent when two share a name.
+enum RepoLabels {
+    static func labels(for repos: [URL]) -> [URL: String] {
+        let counts = Dictionary(grouping: repos, by: \.lastPathComponent).mapValues(\.count)
+        var labels: [URL: String] = [:]
+        for repo in repos {
+            let name = repo.lastPathComponent
+            labels[repo] = counts[name, default: 0] > 1
+                ? name + " · " + repo.deletingLastPathComponent().lastPathComponent
+                : name
+        }
+        return labels
     }
 }

@@ -91,7 +91,7 @@ struct NewTabTests {
 
     @Test func devFolderDefaultsToDevInHome() {
         let settings = AppSettings(defaults: freshDefaults())
-        #expect(settings.devFolder == homePath() + "/Dev")
+        #expect(settings.devFolders == [homePath() + "/Dev"])
         #expect(settings.enabledTabs.contains(.dev))
     }
 }

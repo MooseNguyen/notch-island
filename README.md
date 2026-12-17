@@ -56,8 +56,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     shortcuts from the Shortcuts app: pin up to four as buttons (click to run) and run, pin or
     unpin any of them from the **All Shortcuts** menu.
   - Dev: listening TCP ports (click to open `localhost:PORT`; Stop asks for a second click,
-    then sends SIGTERM to your own processes) and the git repositories in a folder
-    (default `~/Dev`, set in Settings): branch, changed files, commits to push/pull, last
+    then sends SIGTERM to your own processes) and the git repositories in one or more
+    folders (default `~/Dev`; add or remove folders in Settings): branch, changed files, commits to push/pull, last
     commit, with Fetch, Terminal and Finder buttons. A CI card lists the GitHub Actions runs
     of those repositories: every queued or running run, then each repository's latest result
     (click to open it on GitHub; failed or cancelled runs get a re-run button that asks for a
@@ -239,7 +239,9 @@ Tests/NotchIslandKitTests/            pure-logic tests
   `core.fsmonitor=false` so a repository's config can't make a status check run a program,
   and with `GIT_TERMINAL_PROMPT=0` so it never waits for a password. Fetch still uses the
   repository's own remote, SSH and credential settings, like running `git fetch` yourself.
-- Only repositories directly inside the Dev folder are listed (the 8 most recently changed).
+- Only repositories directly inside the Dev folders are listed: the 8 most recently changed
+  across all of them, so adding folders doesn't add `git` or `gh` calls. Two repositories
+  with the same name show their parent folder ("api · Work").
 - The CI card reads runs through `gh` (looked up in `/opt/homebrew/bin` and `/usr/local/bin`),
   so the app never stores a GitHub token. Only repositories whose `origin` is on github.com
   are shown. If every request fails it can't tell being offline from being signed out, so it
