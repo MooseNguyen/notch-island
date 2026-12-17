@@ -28,10 +28,22 @@ sub stop_child {
 }
 
 $SIG{TERM} = $SIG{INT} = $SIG{HUP} = \&stop_child;
-$SIG{CHLD} = sub {
+sub exit_if_child_ended {
     return unless waitpid($child, POSIX::WNOHANG()) == $child;
-    exit(POSIX::WIFEXITED($?) ? POSIX::WEXITSTATUS($?) : 1);
+    # _exit, not exit: called from the handler below, a plain exit would end with the $?
+    # that the handler's `local` puts back.
+    POSIX::_exit(POSIX::WIFEXITED($?) ? POSIX::WEXITSTATUS($?) : 1);
+}
+
+# `local`: the handler can run right after the check below has reaped the command, and must
+# not overwrite the status that check is about to read.
+$SIG{CHLD} = sub {
+    local ($?, $!);
+    exit_if_child_ended();
 };
+# A command that ends at once (a failed exec, say) can do so before the handler above is in
+# place; its signal is then lost, so look once by hand.
+exit_if_child_ended();
 
 my $buffer;
 while (1) {
