@@ -70,6 +70,15 @@ struct CIRun: Identifiable, Equatable {
     let state: CIRunState
     let createdAt: Date
     let url: URL
+    var startedAt: Date? = nil
+    /// When anything last changed; for a finished run, about when it ended.
+    var updatedAt: Date? = nil
+
+    /// How long a finished run took.
+    var duration: TimeInterval? {
+        guard state != .running, let startedAt, let updatedAt, updatedAt >= startedAt else { return nil }
+        return updatedAt.timeIntervalSince(startedAt)
+    }
 
     /// Failed jobs can be run again; a cancelled run counts its jobs as failed.
     var canRerun: Bool { state == .failure || state == .cancelled }
@@ -86,6 +95,8 @@ enum GhRunParser {
         let displayTitle: String
         let createdAt: String
         let url: String
+        let startedAt: String?
+        let updatedAt: String?
     }
 
     /// nil when the output is not the expected JSON. Runs whose link does not point to
@@ -105,7 +116,9 @@ enum GhRunParser {
                 title: raw.displayTitle,
                 state: CIRunState(status: raw.status, conclusion: raw.conclusion),
                 createdAt: date,
-                url: url
+                url: url,
+                startedAt: raw.startedAt.flatMap(dates.date(from:)),
+                updatedAt: raw.updatedAt.flatMap(dates.date(from:))
             )
         }
     }
@@ -153,7 +166,7 @@ enum CIPhase: Equatable {
 enum GhCommand {
     /// Apps opened from Finder don't get Homebrew's PATH, so gh is looked up by path.
     static let candidates = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"]
-    static let fields = "databaseId,status,conclusion,workflowName,headBranch,displayTitle,createdAt,url"
+    static let fields = "databaseId,status,conclusion,workflowName,headBranch,displayTitle,createdAt,startedAt,updatedAt,url"
 
     static func locate(isExecutable: (String) -> Bool = FileManager.default.isExecutableFile(atPath:)) -> String? {
         candidates.first(where: isExecutable)
@@ -253,8 +266,13 @@ enum CIActivity {
         return .ciPassed(repo: newest.repo, count: runs.count)
     }
 
-    static func running(_ runs: [CIRun]) -> LiveActivity? {
-        let count = runs.filter { $0.state == .running }.count
-        return count > 0 ? .ciRunning(count: count) : nil
+    /// The number of builds going, and for a single one the minutes it likely has left.
+    static func running(_ runs: [CIRun], now: Date = Date()) -> LiveActivity? {
+        let building = runs.filter { $0.state == .running }
+        guard let first = building.first else { return nil }
+        guard building.count == 1,
+              let remaining = CIProgress(run: first, expected: CIEstimate.expected(for: first, among: runs), now: now).remaining,
+              remaining > 0 else { return .ciRunning(count: building.count) }
+        return .ciRunning(count: 1, minutesLeft: Int((remaining / 60).rounded(.up)))
     }
 }

@@ -79,6 +79,7 @@ struct CIRunsCard: View {
 
     private func openButton(_ run: CIRun) -> some View {
         let when = run.createdAt.formatted(.relative(presentation: .named))
+        let expected = run.state == .running ? service.expectedDuration(of: run) : nil
         return Button {
             service.open(run)
         } label: {
@@ -92,7 +93,11 @@ struct CIRunsCard: View {
                             .font(.system(size: 11, weight: .bold))
                             .lineLimit(1)
                         Spacer(minLength: 4)
-                        RelativeTime(date: run.createdAt)
+                        if run.state == .running {
+                            RunClock(run: run, expected: expected)
+                        } else {
+                            RelativeTime(date: run.createdAt)
+                        }
                     }
                     HStack(spacing: 4) {
                         Text(verbatim: run.branch)
@@ -105,6 +110,10 @@ struct CIRunsCard: View {
                             .foregroundStyle(Theme.secondaryText)
                             .lineLimit(1)
                     }
+                    if run.state == .running, let expected {
+                        RunBar(run: run, expected: expected)
+                            .padding(.top, 2)
+                    }
                 }
             }
             .contentShape(Rectangle())
@@ -113,6 +122,39 @@ struct CIRunsCard: View {
         .frame(minHeight: 30)
         .help("Open this run on GitHub")
         .accessibilityLabel("\(run.repo), \(run.workflow), \(run.state.spoken), \(run.branch), \(run.title), \(when). Opens on GitHub")
+    }
+}
+
+/// "2:10 / ~3:30" for a running build, ticking every second only while the card is on screen.
+private struct RunClock: View {
+    let run: CIRun
+    let expected: TimeInterval?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let progress = CIProgress(run: run, expected: expected, now: context.date)
+            Text(verbatim: CIProgress.clock(progress.elapsed) + (progress.expected.map { " / ~" + CIProgress.clock($0) } ?? ""))
+                .font(.system(size: 10))
+                .foregroundStyle(Theme.secondaryText)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+    }
+}
+
+/// How far a running build is against the last pass of its workflow.
+private struct RunBar: View {
+    let run: CIRun
+    let expected: TimeInterval
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            ProgressView(value: CIProgress(run: run, expected: expected, now: context.date).fraction ?? 0)
+                .progressViewStyle(.linear)
+                .controlSize(.mini)
+                .tint(.yellow)
+                .accessibilityHidden(true)
+        }
     }
 }
 

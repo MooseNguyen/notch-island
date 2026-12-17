@@ -163,8 +163,8 @@ struct ActivityWings: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.green)
                 .truncationMode(.tail)
-        case .ciRunning(let count):
-            Text(verbatim: "CI " + String(count))
+        case .ciRunning(let count, let minutesLeft):
+            Text(verbatim: minutesLeft.map { "~" + String($0) + "m" } ?? "CI " + String(count))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.yellow)
                 .monospacedDigit()

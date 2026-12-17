@@ -114,7 +114,7 @@ struct GhCommandTests {
         #expect(command.executable == "/opt/homebrew/bin/gh")
         #expect(command.arguments == [
             "run", "list", "-R", "o/r", "--limit", "5",
-            "--json", "databaseId,status,conclusion,workflowName,headBranch,displayTitle,createdAt,url",
+            "--json", "databaseId,status,conclusion,workflowName,headBranch,displayTitle,createdAt,startedAt,updatedAt,url",
         ])
         #expect(environmentValue("GH_PROMPT_DISABLED", in: command) == "1")
         #expect(environmentValue("GH_NO_UPDATE_NOTIFIER", in: command) == "1")

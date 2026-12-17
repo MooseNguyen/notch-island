@@ -62,12 +62,14 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     commit, with Fetch, Terminal and Finder buttons. A CI card lists the GitHub Actions runs
     of those repositories: every queued or running run, then each repository's latest result
     (click to open it on GitHub; failed or cancelled runs get a re-run button that asks for a
-    second click, then re-runs the failed jobs). It needs the
+    second click, then re-runs the failed jobs). A running build shows how long it has run
+    and a bar against the last pass of the same workflow (`2:10 / ~3:13`). It needs the
     [GitHub CLI](https://cli.github.com) installed and signed in (`gh auth login`). Ports and
     repositories only refresh while the tab is open. The Island's Dev card also shows the
     latest CI run.
   - CI in the background ("Watch CI in the background" in Settings, on by default): the
-    closed notch shows how many builds are running, warns when one fails and cheers briefly
+    closed notch shows how many builds are running (or, for a single one, about how many
+    minutes it has left: `~2m`), warns when one fails and cheers briefly
     when one passes (a failure at the same moment wins). It asks GitHub
     every 2 minutes, every 20 s for repositories with a build going, every 30 s while a CI
     card is open, and never while the screens sleep or are locked. Results that were

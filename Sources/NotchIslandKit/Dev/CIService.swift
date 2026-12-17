@@ -123,6 +123,11 @@ final class CIService: ObservableObject {
         NSWorkspace.shared.open(run.url)
     }
 
+    /// How long `run` will likely take, from the runs last read.
+    func expectedDuration(of run: CIRun) -> TimeInterval? {
+        CIEstimate.expected(for: run, among: runsByRepo[run.slug] ?? [])
+    }
+
     // MARK: - Results
 
     private struct LoadResult {

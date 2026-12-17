@@ -57,8 +57,8 @@ enum LiveActivity: Equatable {
     case pomodoro(isFocus: Bool, remaining: TimeInterval, paused: Bool = false)
     /// `fraction` is known only for Safari downloads.
     case download(name: String, bytes: Int64, fraction: Double? = nil)
-    /// GitHub Actions runs queued or in progress.
-    case ciRunning(count: Int)
+    /// GitHub Actions runs queued or in progress; `minutesLeft` only when one is, with an estimate.
+    case ciRunning(count: Int, minutesLeft: Int? = nil)
     /// Music playing in Spotify or Music; the quietest activity.
     case nowPlaying(isPlaying: Bool)
 
