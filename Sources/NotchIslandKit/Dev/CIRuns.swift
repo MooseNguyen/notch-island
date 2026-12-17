@@ -206,33 +206,51 @@ enum CIPolling {
 
 /// Picks out runs that failed since the last look. Each repository's first look is only a
 /// baseline, so old failures (at launch, or in a repository just cloned) are not announced.
-struct CIFailureWatch {
+struct CIRunWatch {
+    struct Results: Equatable {
+        var failed: [CIRun] = []
+        var passed: [CIRun] = []
+    }
+
     private var lastStates: [String: [Int: CIRunState]] = [:]
 
+    /// Runs that just failed or just passed. Nothing is news at a repository's first look, so
+    /// results already there when the app starts, or when a repository is added, are not.
     /// `repos` names repositories read this time even if they have no runs yet, so the very
     /// first run of a new workflow counts.
-    mutating func newFailures(in runs: [CIRun], repos: Set<String> = []) -> [CIRun] {
+    mutating func newResults(in runs: [CIRun], repos: Set<String> = []) -> Results {
         var byRepo = Dictionary(grouping: runs, by: \.slug)
         for slug in repos where byRepo[slug] == nil { byRepo[slug] = [] }
-        var failures: [CIRun] = []
+        var results = Results()
         for (slug, repoRuns) in byRepo {
             if let last = lastStates[slug] {
-                failures += repoRuns.filter { $0.state == .failure && last[$0.id] != .failure }
+                let changed = repoRuns.filter { last[$0.id] != $0.state }
+                results.failed += changed.filter { $0.state == .failure }
+                results.passed += changed.filter { $0.state == .success }
             }
             lastStates[slug] = Dictionary(repoRuns.map { ($0.id, $0.state) }) { first, _ in first }
         }
-        return failures.sorted { $0.id < $1.id }
+        results.failed.sort { $0.id < $1.id }
+        results.passed.sort { $0.id < $1.id }
+        return results
     }
 }
 
 /// The closed notch's view of CI.
 enum CIActivity {
     static let failureSeconds: TimeInterval = 6
+    static let passSeconds: TimeInterval = 4
 
     /// Names the newest failure, and how many failed at once.
     static func failed(_ runs: [CIRun]) -> LiveActivity? {
         guard let newest = runs.max(by: { $0.createdAt < $1.createdAt }) else { return nil }
         return .ciFailed(repo: newest.repo, count: runs.count)
+    }
+
+    /// Names the newest pass, and how many passed at once.
+    static func passed(_ runs: [CIRun]) -> LiveActivity? {
+        guard let newest = runs.max(by: { $0.createdAt < $1.createdAt }) else { return nil }
+        return .ciPassed(repo: newest.repo, count: runs.count)
     }
 
     static func running(_ runs: [CIRun]) -> LiveActivity? {

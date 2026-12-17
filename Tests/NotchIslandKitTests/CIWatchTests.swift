@@ -52,53 +52,86 @@ struct CIPollingTests {
     }
 }
 
-struct CIFailureWatchTests {
+struct CIRunWatchTests {
     @Test func failuresAlreadyThereAtTheFirstLookAreNotAnnounced() {
-        var watch = CIFailureWatch()
-        #expect(watch.newFailures(in: [run(1, .failure), run(2, .running)]).isEmpty)
+        var watch = CIRunWatch()
+        #expect(watch.newResults(in: [run(1, .failure), run(2, .running)]).failed.isEmpty)
     }
 
     @Test func aRunThatWasRunningAndFailedIsAnnouncedOnce() {
-        var watch = CIFailureWatch()
-        _ = watch.newFailures(in: [run(1, .running)])
-        #expect(watch.newFailures(in: [run(1, .failure)]).map(\.id) == [1])
-        #expect(watch.newFailures(in: [run(1, .failure)]).isEmpty)
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .running)])
+        #expect(watch.newResults(in: [run(1, .failure)]).failed.map(\.id) == [1])
+        #expect(watch.newResults(in: [run(1, .failure)]).failed.isEmpty)
     }
 
     @Test func aRunFirstSeenAlreadyFailedIsAnnounced() {
         // A short run can start and fail between two looks.
-        var watch = CIFailureWatch()
-        _ = watch.newFailures(in: [run(1, .success)])
-        #expect(watch.newFailures(in: [run(2, .failure), run(1, .success)]).map(\.id) == [2])
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .success)])
+        #expect(watch.newResults(in: [run(2, .failure), run(1, .success)]).failed.map(\.id) == [2])
     }
 
     @Test func aRerunThatFailsAgainIsAnnouncedAgain() {
-        var watch = CIFailureWatch()
-        _ = watch.newFailures(in: [run(1, .failure)])
-        _ = watch.newFailures(in: [run(1, .running)])
-        #expect(watch.newFailures(in: [run(1, .failure)]).map(\.id) == [1])
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .failure)])
+        _ = watch.newResults(in: [run(1, .running)])
+        #expect(watch.newResults(in: [run(1, .failure)]).failed.map(\.id) == [1])
     }
 
     @Test func theFirstRunOfANewWorkflowCounts() {
-        var watch = CIFailureWatch()
-        _ = watch.newFailures(in: [], repos: ["o/app"])
-        #expect(watch.newFailures(in: [run(1, .failure)], repos: ["o/app"]).map(\.id) == [1])
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [], repos: ["o/app"])
+        #expect(watch.newResults(in: [run(1, .failure)], repos: ["o/app"]).failed.map(\.id) == [1])
     }
 
     @Test func passingOrCancelledRunsAreNotFailures() {
-        var watch = CIFailureWatch()
-        _ = watch.newFailures(in: [run(1, .running), run(2, .running)])
-        #expect(watch.newFailures(in: [run(1, .success), run(2, .cancelled)]).isEmpty)
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .running), run(2, .running)])
+        #expect(watch.newResults(in: [run(1, .success), run(2, .cancelled)]).failed.isEmpty)
+    }
+
+    @Test func aRunThatWasRunningAndPassedIsCelebratedOnce() {
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .running)])
+        let results = watch.newResults(in: [run(1, .success)])
+        #expect(results.passed.map(\.id) == [1])
+        #expect(results.failed.isEmpty)
+        #expect(watch.newResults(in: [run(1, .success)]).passed.isEmpty)
+    }
+
+    @Test func passesAlreadyThereAtTheFirstLookAreNotCelebrated() {
+        var watch = CIRunWatch()
+        #expect(watch.newResults(in: [run(1, .success)]).passed.isEmpty)
+    }
+
+    @Test func aShortRunThatPassedBetweenTwoLooksIsCelebrated() {
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .failure)])
+        #expect(watch.newResults(in: [run(2, .success), run(1, .failure)]).passed.map(\.id) == [2])
+    }
+
+    @Test func aRerunThatPassesIsCelebrated() {
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .failure)])
+        _ = watch.newResults(in: [run(1, .running)])
+        #expect(watch.newResults(in: [run(1, .success)]).passed.map(\.id) == [1])
+    }
+
+    @Test func cancelledOrSkippedRunsAreNotPasses() {
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .running), run(2, .running)])
+        #expect(watch.newResults(in: [run(1, .cancelled), run(2, .neutral)]).passed.isEmpty)
     }
 
     @Test func aRepositoryFirstSeenLaterIsItsOwnBaseline() {
         // A repository cloned into the Dev folder, or one that couldn't be read at first:
         // its old failures are not news.
-        var watch = CIFailureWatch()
-        _ = watch.newFailures(in: [run(1, .success, repo: "app")])
-        #expect(watch.newFailures(in: [run(1, .success, repo: "app"), run(3, .failure, repo: "site")]).isEmpty)
-        _ = watch.newFailures(in: [run(4, .running, repo: "site")])
-        #expect(watch.newFailures(in: [run(4, .failure, repo: "site")]).map(\.id) == [4])
+        var watch = CIRunWatch()
+        _ = watch.newResults(in: [run(1, .success, repo: "app")])
+        #expect(watch.newResults(in: [run(1, .success, repo: "app"), run(3, .failure, repo: "site")]).failed.isEmpty)
+        _ = watch.newResults(in: [run(4, .running, repo: "site")])
+        #expect(watch.newResults(in: [run(4, .failure, repo: "site")]).failed.map(\.id) == [4])
     }
 }
 
@@ -111,6 +144,26 @@ struct CIActivityTests {
         let failed = [run(1, .failure, repo: "site", at: 5), run(2, .failure, repo: "api", at: 9)]
         #expect(CIActivity.failed(failed) == .ciFailed(repo: "api", count: 2))
         #expect(CIActivity.failed([]) == nil)
+    }
+
+    @Test func onePassNamesTheRepositoryAndSeveralAreCounted() {
+        #expect(CIActivity.passed([run(1, .success, repo: "site")]) == .ciPassed(repo: "site", count: 1))
+        let passed = [run(1, .success, repo: "site", at: 5), run(2, .success, repo: "api", at: 9)]
+        #expect(CIActivity.passed(passed) == .ciPassed(repo: "api", count: 2))
+        #expect(CIActivity.passed([]) == nil)
+    }
+
+    @Test func aPassIsQuieterThanAFailure() {
+        let passed = LiveActivity.ciPassed(repo: "site", count: 1)
+        #expect(!passed.isWide)
+        #expect(LiveActivity.ciFailed(repo: "site", count: 1).priority < passed.priority)
+        #expect(passed.priority < LiveActivity.batteryAlert(.macFull).priority)
+        #expect(CIActivity.passSeconds == 4)
+    }
+
+    @Test func theFaceCelebratesAPass() {
+        #expect(FaceMood.resolve(isOpen: false, activity: .ciPassed(repo: "a", count: 1), idleSeconds: 0) == .celebrating)
+        #expect(FaceMood.resolve(isOpen: true, activity: .ciPassed(repo: "a", count: 1), idleSeconds: 0) == .celebrating)
     }
 
     @Test func runningCountForTheClosedNotch() {

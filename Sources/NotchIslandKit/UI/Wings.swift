@@ -72,6 +72,10 @@ struct ActivityWings: View {
             Image(systemName: "xmark.octagon.fill")
                 .foregroundStyle(.red)
                 .symbolEffect(.bounce, value: activity)
+        case .ciPassed:
+            Image(systemName: "checkmark.seal.fill")
+                .foregroundStyle(.green)
+                .symbolEffect(.bounce, value: activity)
         case .ciRunning:
             // Static on purpose: a spinner would redraw for as long as the build runs.
             Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.yellow)
@@ -153,6 +157,11 @@ struct ActivityWings: View {
             Text(count > 1 ? "\(count) failed" : repo)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.red)
+                .truncationMode(.tail)
+        case .ciPassed(let repo, let count):
+            Text(count > 1 ? "\(count) passed" : repo)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.green)
                 .truncationMode(.tail)
         case .ciRunning(let count):
             Text(verbatim: "CI " + String(count))

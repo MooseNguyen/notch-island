@@ -23,7 +23,7 @@ final class CIService: ObservableObject {
     private var inFlight = false
     /// Last runs per repository slug, kept when a later call for that repository fails.
     private var runsByRepo: [String: [CIRun]] = [:]
-    private var failureWatch = CIFailureWatch()
+    private var runWatch = CIRunWatch()
     private var screensAsleep = false
     private var locked = false
     private var observers: [NSObjectProtocol] = []
@@ -139,9 +139,12 @@ final class CIService: ObservableObject {
         runsByRepo = result.runsByRepo
         let all = result.runsByRepo.values.flatMap { $0 }
         if case .runs = result.phase {
-            let failures = failureWatch.newFailures(in: all.filter { result.read.contains($0.slug) }, repos: result.read)
-            if let failed = CIActivity.failed(failures) {
+            let results = runWatch.newResults(in: all.filter { result.read.contains($0.slug) }, repos: result.read)
+            if let failed = CIActivity.failed(results.failed) {
                 activities.post(failed, duration: CIActivity.failureSeconds)
+            }
+            if let passed = CIActivity.passed(results.passed) {
+                activities.post(passed, duration: CIActivity.passSeconds)
             }
         }
         // Only what changed is published, so an unchanged look redraws nothing.
