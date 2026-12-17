@@ -43,6 +43,8 @@ enum LiveActivity: Equatable {
     case timerAlert(Pomodoro.Transition)
     /// GitHub Actions runs just failed; `repo` is the newest one's.
     case ciFailed(repo: String, count: Int)
+    /// Someone just asked for your review on GitHub; `repo` is the newest request's.
+    case reviewRequested(repo: String, count: Int)
     /// GitHub Actions runs just passed; `repo` is the newest one's.
     case ciPassed(repo: String, count: Int)
     case batteryAlert(BatteryAlert)
@@ -70,26 +72,27 @@ enum LiveActivity: Equatable {
         case .downloaded: return 2
         case .timerAlert: return 3
         case .ciFailed: return 4
-        case .ciPassed: return 5
-        case .batteryAlert: return 6
-        case .update: return 7
-        case .microphone(.cannotMute): return 8
-        case .microphone(.muted): return 9
-        case .inUse(.camera): return 10
-        case .inUse(.microphone): return 11
-        case .power: return 12
-        case .meeting: return 13
-        case .pomodoro: return 14
-        case .download: return 15
-        case .ciRunning: return 16
-        case .nowPlaying: return 17
+        case .reviewRequested: return 5
+        case .ciPassed: return 6
+        case .batteryAlert: return 7
+        case .update: return 8
+        case .microphone(.cannotMute): return 9
+        case .microphone(.muted): return 10
+        case .inUse(.camera): return 11
+        case .inUse(.microphone): return 12
+        case .power: return 13
+        case .meeting: return 14
+        case .pomodoro: return 15
+        case .download: return 16
+        case .ciRunning: return 17
+        case .nowPlaying: return 18
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
         switch self {
-        case .capture, .shared, .timerAlert, .ciFailed, .batteryAlert, .update, .microphone, .inUse: return true
+        case .capture, .shared, .timerAlert, .ciFailed, .reviewRequested, .batteryAlert, .update, .microphone, .inUse: return true
         default: return false
         }
     }

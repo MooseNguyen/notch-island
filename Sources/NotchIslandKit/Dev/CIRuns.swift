@@ -181,6 +181,11 @@ enum GhCommand {
         gh(executable, ["run", "rerun", String(run.id), "--failed", "-R", run.slug])
     }
 
+    /// Your open pull requests and those waiting for your review, in one call.
+    static func pullRequests(executable: String) -> Command {
+        gh(executable, ["api", "graphql", "-f", "query=" + PullRequestQuery.text])
+    }
+
     private static func gh(_ executable: String, _ arguments: [String]) -> Command {
         Command(
             executable: executable,

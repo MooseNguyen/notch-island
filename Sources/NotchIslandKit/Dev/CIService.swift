@@ -9,6 +9,8 @@ import Combine
 /// the screens sleep or are locked. Every command runs off the main thread.
 final class CIService: ObservableObject {
     @Published private(set) var phase: CIPhase = .loading
+    /// Your open pull requests and review requests, read with every full look.
+    @Published private(set) var prPhase: PRPhase = .loading
     /// Rows waiting for the second click of a re-run.
     @Published private(set) var confirmation = StopConfirmation()
     @Published private(set) var now = Date()
@@ -24,6 +26,7 @@ final class CIService: ObservableObject {
     /// Last runs per repository slug, kept when a later call for that repository fails.
     private var runsByRepo: [String: [CIRun]] = [:]
     private var runWatch = CIRunWatch()
+    private var reviewWatch = PRReviewWatch()
     private var screensAsleep = false
     private var locked = false
     private var observers: [NSObjectProtocol] = []
@@ -136,6 +139,8 @@ final class CIService: ObservableObject {
         /// Repositories read this time.
         let read: Set<String>
         let wasFull: Bool
+        /// nil when not asked this time; `.some(nil)` when asking failed.
+        var pullRequests: [PullRequest]?? = nil
     }
 
     private func apply(_ result: LoadResult) {
@@ -152,9 +157,30 @@ final class CIService: ObservableObject {
                 activities.post(passed, duration: CIActivity.passSeconds)
             }
         }
+        if let asked = result.pullRequests {
+            apply(pullRequests: asked)
+        }
         // Only what changed is published, so an unchanged look redraws nothing.
         if phase != result.phase { phase = result.phase }
         scheduleNext()
+    }
+
+    private func apply(pullRequests: [PullRequest]?) {
+        guard let pullRequests else {
+            // A failed look keeps the list it had.
+            if prPhase == .loading { prPhase = .unavailable }
+            return
+        }
+        if let request = PRActivity.reviewRequested(reviewWatch.newRequests(in: pullRequests)) {
+            activities.post(request, duration: PRActivity.seconds)
+        }
+        let next = PRPhase.list(pullRequests)
+        if prPhase != next { prPhase = next }
+    }
+
+    /// The parser only keeps https://github.com links.
+    func open(_ pullRequest: PullRequest) {
+        NSWorkspace.shared.open(pullRequest.url)
     }
 
     /// Schedules the next look, or stops and clears the closed notch's CI activity.
@@ -199,9 +225,19 @@ final class CIService: ObservableObject {
 
         let chosen = Set(choose(repos.map(\.slug)))
         let asked = repos.filter { chosen.contains($0.slug) }
+        let isFull = asked.count == repos.count
         let lock = NSLock()
         var fetched: [String: [CIRun]] = [:]
-        DispatchQueue.concurrentPerform(iterations: asked.count) { index in
+        var pullRequests: [PullRequest]?
+        // Pull requests are read with every full look, alongside the repositories.
+        DispatchQueue.concurrentPerform(iterations: asked.count + (isFull ? 1 : 0)) { index in
+            guard index < asked.count else {
+                let read = CommandRunner.run(GhCommand.pullRequests(executable: gh)).flatMap(GhPullRequestParser.parse)
+                lock.lock()
+                pullRequests = read
+                lock.unlock()
+                return
+            }
             let repo = asked[index]
             guard let output = CommandRunner.run(GhCommand.runList(repo, executable: gh)),
                   let runs = GhRunParser.parse(output, repo: repo) else { return }
@@ -221,7 +257,10 @@ final class CIService: ObservableObject {
             loadedAny: !fetched.isEmpty || (asked.count < repos.count && !runsByRepo.isEmpty),
             runs: CIRunSelection.visible(runsByRepo)
         )
-        return LoadResult(phase: phase, runsByRepo: runsByRepo, read: Set(fetched.keys), wasFull: asked.count == repos.count)
+        return LoadResult(
+            phase: phase, runsByRepo: runsByRepo, read: Set(fetched.keys), wasFull: isFull,
+            pullRequests: isFull ? .some(pullRequests) : nil
+        )
     }
 
     // MARK: - Re-run

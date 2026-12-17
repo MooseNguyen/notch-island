@@ -1,16 +1,58 @@
 import SwiftUI
 
-/// GitHub Actions runs in the Dev tab: running runs first, then each repository's latest result.
+/// GitHub in the Dev tab. Runs: running runs first, then each repository's latest result.
+/// PRs: your open pull requests and those waiting for your review.
 struct CIRunsCard: View {
     @ObservedObject var service: CIService
+    @State private var section = Section.runs
+
+    private enum Section {
+        case runs, pullRequests
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CardTitle(text: "CI", symbol: "checkmark.seal")
-            content
+            header
+            switch section {
+            case .runs: content
+            case .pullRequests: PullRequestList(service: service)
+            }
         }
         .onAppear { service.setVisible(true) }
         .onDisappear { service.setVisible(false) }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.seal")
+                .font(.system(size: 11, weight: .bold))
+                .accessibilityHidden(true)
+            sectionButton("Runs", .runs)
+            sectionButton(reviewCount > 0 ? "PRs " + String(reviewCount) : "PRs", .pullRequests)
+                .help(reviewCount > 0 ? "\(reviewCount) waiting for your review" : "Your open pull requests")
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var reviewCount: Int {
+        guard case .list(let pullRequests) = service.prPhase else { return 0 }
+        return pullRequests.filter { $0.role == .reviewRequested }.count
+    }
+
+    private func sectionButton(_ title: String, _ target: Section) -> some View {
+        Button {
+            section = target
+        } label: {
+            Text(verbatim: title)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(section == target ? Color.white : Theme.secondaryText)
+                .padding(.horizontal, 6)
+                .frame(height: 18)
+                .background(Capsule().fill(section == target ? Theme.controlFill : Color.clear))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(section == target ? .isSelected : [])
     }
 
     @ViewBuilder private var content: some View {
@@ -159,7 +201,7 @@ private struct RunBar: View {
 }
 
 /// "2 minutes ago", kept current once a minute without redrawing the rest of the card.
-private struct RelativeTime: View {
+struct RelativeTime: View {
     let date: Date
 
     var body: some View {

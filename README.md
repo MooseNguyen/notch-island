@@ -63,17 +63,21 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     of those repositories: every queued or running run, then each repository's latest result
     (click to open it on GitHub; failed or cancelled runs get a re-run button that asks for a
     second click, then re-runs the failed jobs). A running build shows how long it has run
-    and a bar against the last pass of the same workflow (`2:10 / ~3:13`). It needs the
+    and a bar against the last pass of the same workflow (`2:10 / ~3:13`). The card's PRs
+    section lists your open pull requests and those waiting for your review, in any
+    repository on GitHub (checks, review state, Draft; click to open). It needs the
     [GitHub CLI](https://cli.github.com) installed and signed in (`gh auth login`). Ports and
     repositories only refresh while the tab is open. The Island's Dev card also shows the
     latest CI run.
   - CI in the background ("Watch CI in the background" in Settings, on by default): the
     closed notch shows how many builds are running (or, for a single one, about how many
-    minutes it has left: `~2m`), warns when one fails and cheers briefly
-    when one passes (a failure at the same moment wins). It asks GitHub
+    minutes it has left: `~2m`), warns when one fails, cheers briefly when one passes (a
+    failure at the same moment wins) and tells you when someone asks for your review. Pull
+    requests are read with every full look (one extra `gh` call). It asks GitHub
     every 2 minutes, every 20 s for repositories with a build going, every 30 s while a CI
-    card is open, and never while the screens sleep or are locked. Results that were
-    already there at launch, or in a repository just added, are not announced.
+    card is open, and never while the screens sleep or are locked. Results and review
+    requests that were already there at launch, or in a repository just added, are not
+    announced.
 - Every display gets its own notch (turn off "Show the notch on every display" in Settings
   to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under
   the pointer.

@@ -72,6 +72,10 @@ struct ActivityWings: View {
             Image(systemName: "xmark.octagon.fill")
                 .foregroundStyle(.red)
                 .symbolEffect(.bounce, value: activity)
+        case .reviewRequested:
+            Image(systemName: "text.bubble.fill")
+                .foregroundStyle(.orange)
+                .symbolEffect(.bounce, value: activity)
         case .ciPassed:
             Image(systemName: "checkmark.seal.fill")
                 .foregroundStyle(.green)
@@ -157,6 +161,11 @@ struct ActivityWings: View {
             Text(count > 1 ? "\(count) failed" : repo)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.red)
+                .truncationMode(.tail)
+        case .reviewRequested(let repo, let count):
+            Text(count > 1 ? "\(count) reviews" : repo)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.orange)
                 .truncationMode(.tail)
         case .ciPassed(let repo, let count):
             Text(count > 1 ? "\(count) passed" : repo)
