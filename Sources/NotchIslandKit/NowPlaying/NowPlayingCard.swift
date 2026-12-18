@@ -99,13 +99,13 @@ struct TransportControls: View {
     let compact: Bool
 
     var body: some View {
-        HStack(spacing: compact ? 18 : 26) {
-            button("backward.fill", "Previous track", .previousTrack, size: compact ? 13 : 18, action: nowPlaying.previous)
+        HStack(spacing: compact ? 18 : 36) {
+            button("backward.fill", "Previous track", .previousTrack, size: compact ? 13 : 22, action: nowPlaying.previous)
             button(track.isPlaying ? "pause.fill" : "play.fill", track.isPlaying ? "Pause" : "Play", .togglePlayPause,
-                   size: compact ? 16 : 26, action: nowPlaying.playPause)
-            button("forward.fill", "Next track", .nextTrack, size: compact ? 13 : 18, action: nowPlaying.next)
+                   size: compact ? 16 : 32, action: nowPlaying.playPause)
+            button("forward.fill", "Next track", .nextTrack, size: compact ? 13 : 22, action: nowPlaying.next)
             if !compact {
-                button("stop.fill", "Stop", .stop, size: 16, action: nowPlaying.stop)
+                button("stop.fill", "Stop", .stop, size: 20, action: nowPlaying.stop)
             }
         }
         .frame(maxWidth: .infinity)

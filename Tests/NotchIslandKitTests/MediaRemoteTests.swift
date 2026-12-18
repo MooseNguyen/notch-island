@@ -99,7 +99,7 @@ struct MusicTabTests {
     }
 
     @Test func musicTabSize() {
-        #expect(NotchMetrics.contentSize(for: .music, jsonExpanded: false, screenWidth: 1512) == CGSize(width: 460, height: 320))
+        #expect(NotchMetrics.contentSize(for: .music, jsonExpanded: false, screenWidth: 1512) == CGSize(width: 860, height: 260))
     }
 }
 

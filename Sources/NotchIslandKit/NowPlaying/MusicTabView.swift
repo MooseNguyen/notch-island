@@ -1,38 +1,41 @@
 import SwiftUI
 
-/// The Music tab: the cover on top, then song and app, a timeline you can drag to seek (when
+/// The Music tab: a large cover on the left; beside it the song and app, a timeline you can drag to seek (when
 /// the player allows it), previous / play-pause / next / stop, and the output device.
 struct MusicTabView: View {
     @ObservedObject var nowPlaying: NowPlayingService
     let audio: AudioOutputService
 
-    private static let coverSize: CGFloat = 120
+    private static let coverSize: CGFloat = 230
 
     var body: some View {
         Group {
             if let track = nowPlaying.track {
-                VStack(spacing: 10) {
+                HStack(spacing: 28) {
                     Cover(artwork: nowPlaying.artwork, size: Self.coverSize)
-                    VStack(spacing: 2) {
-                        Text(track.title)
-                            .font(.system(size: 15, weight: .bold))
-                            .lineLimit(1)
-                        Text(subtitle(for: track))
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(track.title)
+                                .font(.system(size: 22, weight: .bold))
+                                .lineLimit(2)
+                            Text(subtitle(for: track))
+                                .font(.system(size: 14))
+                                .foregroundStyle(Theme.secondaryText)
+                                .lineLimit(1)
+                        }
+                        .accessibilityElement(children: .combine)
+                        Timeline(nowPlaying: nowPlaying, track: track)
+                        if let player = track.player, nowPlaying.deniedPlayer == player {
+                            AutomationNotice(nowPlaying: nowPlaying)
+                        } else {
+                            TransportControls(nowPlaying: nowPlaying, track: track, compact: false)
+                        }
+                        OutputMenu(audio: audio)
                     }
-                    .multilineTextAlignment(.center)
-                    .accessibilityElement(children: .combine)
-                    Timeline(nowPlaying: nowPlaying, track: track)
-                    if let player = track.player, nowPlaying.deniedPlayer == player {
-                        AutomationNotice(nowPlaying: nowPlaying)
-                    } else {
-                        TransportControls(nowPlaying: nowPlaying, track: track, compact: false)
-                    }
-                    OutputMenu(audio: audio)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 10)
+                .frame(maxHeight: .infinity)
             } else {
                 EmptyTabMessage(
                     symbol: "music.note",
@@ -71,7 +74,7 @@ private struct Timeline: View {
                         Capsule().fill(Color.white.opacity(0.15))
                         Capsule().fill(Color.white).frame(width: max(0, proxy.size.width * fraction))
                     }
-                    .frame(height: 5)
+                    .frame(height: 6)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .gesture(seekGesture(width: proxy.size.width, duration: duration), including: nowPlaying.canSeek ? .all : .none)
@@ -82,7 +85,7 @@ private struct Timeline: View {
                     Spacer()
                     Text(PlaybackTime.label(duration > 0 ? duration : nil))
                 }
-                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .font(.system(size: 11, weight: .semibold).monospacedDigit())
                 .foregroundStyle(Theme.secondaryText)
             }
         }
