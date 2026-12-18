@@ -19,16 +19,24 @@ struct CIRunningBand: View {
     }
 }
 
-/// "~3m" when the time left is known, else how many builds are running.
+/// "~3m" when the time left is known, else a hammer, with the count when several builds run.
 struct CIRunningLabel: View {
     let count: Int
     let minutesLeft: Int?
 
     var body: some View {
-        Text(verbatim: minutesLeft.map { "~" + String($0) + "m" } ?? "CI " + String(count))
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(.yellow)
-            .monospacedDigit()
+        HStack(spacing: 3) {
+            if let minutesLeft {
+                Text(verbatim: "~" + String(minutesLeft) + "m")
+            } else {
+                // The spinning icon beside it already reads as "CI running".
+                Image(systemName: "hammer.fill").accessibilityHidden(true)
+                if count > 1 { Text(verbatim: String(count)) }
+            }
+        }
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundStyle(.yellow)
+        .monospacedDigit()
     }
 }
 

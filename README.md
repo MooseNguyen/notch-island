@@ -71,8 +71,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     repositories only refresh while the tab is open. The Island's Dev card also shows the
     latest CI run.
   - CI in the background ("Watch CI in the background" in Settings, on by default): the
-    closed notch shows how many builds are running (or, for a single one, about how many
-    minutes it has left: `~2m`), warns when one fails, cheers briefly when one passes (a
+    closed notch shows a hammer while a build runs, with the count when there are several (or,
+    for a single one, about how many minutes it has left: `~2m`), warns when one fails, cheers briefly when one passes (a
     failure at the same moment wins) and tells you when someone asks for your review. Pull
     requests are read with every full look (one extra `gh` call). It asks GitHub
     every 2 minutes, every 20 s for repositories with a build going, every 30 s while a CI
