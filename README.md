@@ -60,7 +60,7 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   - Dev: listening TCP ports (click to open `localhost:PORT`; Stop asks for a second click,
     then sends SIGTERM to your own processes) and the git repositories in one or more
     folders (default `~/Dev`; add or remove folders in Settings): branch, changed files, commits to push/pull, last
-    commit, with Fetch, Terminal and Finder buttons. A CI card lists the GitHub Actions runs
+    commit, with Fetch, terminal (iTerm2, or Terminal if it isn't installed) and Finder buttons. A CI card lists the GitHub Actions runs
     of those repositories: every queued or running run, then each repository's latest result
     (click to open it on GitHub; failed or cancelled runs get a re-run button that asks for a
     second click, then re-runs the failed jobs). A running build shows how long it has run
