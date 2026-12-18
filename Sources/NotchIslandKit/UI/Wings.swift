@@ -81,8 +81,7 @@ struct ActivityWings: View {
                 .foregroundStyle(.green)
                 .symbolEffect(.bounce, value: activity)
         case .ciRunning:
-            // Static on purpose: a spinner would redraw for as long as the build runs.
-            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.yellow)
+            CIRunningIcon()
         case .nowPlaying:
             if let artwork {
                 thumbnail(artwork)
@@ -173,10 +172,7 @@ struct ActivityWings: View {
                 .foregroundStyle(.green)
                 .truncationMode(.tail)
         case .ciRunning(let count, let minutesLeft):
-            Text(verbatim: minutesLeft.map { "~" + String($0) + "m" } ?? "CI " + String(count))
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.yellow)
-                .monospacedDigit()
+            CIRunningLabel(count: count, minutesLeft: minutesLeft)
         case .nowPlaying(let isPlaying):
             EqualizerBars(isPlaying: isPlaying)
         case .downloaded:

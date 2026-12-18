@@ -12,7 +12,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   when focus ends, a squint when the break ends, droopy when a battery is low, green while
   charging, wide eyes a couple of minutes before a meeting, a nod while music plays, a
   sideways look while the timer is paused, a red head shake when a CI build fails and a hop
-  when one passes.
+  when one passes. A running build sits beside the face, level with it, so the notch stays
+  narrow; with the face turned off it uses the wings.
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
   centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
@@ -206,7 +207,7 @@ Tests/NotchIslandKitTests/            pure-logic tests
   file-system event source and only poll while a partial file exists; CPU, memory and network
   sampling runs only while the Island tab is visible; the eyes redraw only when where they look changes
   (snapped to quarter points) and once per blink. Looping motions (the sleeping face, the
-  nod to music, the Now Playing bars) run in Core Animation at 15–60 frames a second, so they
+  nod to music, the Now Playing bars, the icon of a running build) run in Core Animation at 15–60 frames a second, so they
   cost the app nothing per frame; a SwiftUI `repeatForever` animation re-laid out the whole
   notch on every frame (about 7 % CPU, and much more in WindowServer, while the face slept).
 - **Secrets.** Pasteboard entries marked concealed/transient (password managers) are never
