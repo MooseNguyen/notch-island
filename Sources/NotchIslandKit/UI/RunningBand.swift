@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// What goes on in the background, in the eye band beside the face: working Claude sessions on
-/// the left, running CI builds on the right, each as its icon and how many, then a check mark with how many finished since the
-/// notch was last opened. Only this small
-/// view watches the sessions, so a change doesn't re-evaluate the whole closed notch.
+/// What goes on in the background, in the eye band beside the face: Claude sessions on the left
+/// (working, then waiting for the user), running CI builds on the right, each as its icon and how
+/// many, then a check mark with how many finished since the notch was last opened. Only this
+/// small view watches the sessions, so a change doesn't re-evaluate the whole closed notch.
 struct RunningBand: View {
     let builds: Int
     let finished: FinishedWork
@@ -15,9 +15,13 @@ struct RunningBand: View {
                 RunningCount(count: agents.runningCount, tint: .orange) { AgentsRunningIcon() }
                     .transition(.opacity)
             }
-            if !finished.sessions.isEmpty {
-                // Beside the working ones the star is already there.
-                FinishedCount(count: finished.sessions.count, showsStar: agents.runningCount == 0)
+            if agents.waitingCount > 0 {
+                RunningCount(count: agents.waitingCount, tint: .yellow) { AgentsWaiting.Icon() }
+                    .transition(.opacity)
+            }
+            if Self.showsDone(finished.sessions.count, running: agents.runningCount, waiting: agents.waitingCount) {
+                // Beside other sessions their icon already says whose check mark this is.
+                FinishedCount(count: finished.sessions.count, showsStar: agents.runningCount + agents.waitingCount == 0)
                     .accessibilityLabel("Claude sessions done: \(finished.sessions.count)")
                     .transition(.opacity)
             }
@@ -34,6 +38,11 @@ struct RunningBand: View {
         }
         // Clear of the notch's rounded bottom corners.
         .padding(.horizontal, 14)
+    }
+
+    /// Only two marks fit between the notch's edge and the face, and done matters least.
+    static func showsDone(_ done: Int, running: Int, waiting: Int) -> Bool {
+        done > 0 && (running == 0 || waiting == 0)
     }
 }
 
@@ -72,6 +81,21 @@ private struct FinishedCount: View {
         }
         .foregroundStyle(.green)
         .accessibilityElement(children: .ignore)
+    }
+}
+
+/// How a Claude session that waits for the user looks everywhere in the app.
+enum AgentsWaiting {
+    static let symbol = "exclamationmark.bubble.fill"
+
+    /// Stays still, so it costs nothing however long the session waits.
+    struct Icon: View {
+        var body: some View {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.yellow)
+                .accessibilityLabel("Claude needs you")
+        }
     }
 }
 

@@ -2,15 +2,24 @@ import Foundation
 
 /// A Claude Code session: one that is open now, or a recent chat of the Claude app.
 struct AgentSession: Equatable, Identifiable {
+    enum State: Equatable {
+        case idle, running
+        /// Stopped until the user answers a question or a permission request.
+        case waiting
+    }
+
     /// The Claude app's id (`local_…`) when it has one, else Claude Code's own.
     let id: String
     let title: String
     let project: String
-    let isRunning: Bool
+    let state: State
     /// When the status last changed, or the last activity of a recent chat.
     let since: Date
     /// Opens the chat in the Claude app; nil for a session started in a terminal.
     let link: URL?
+
+    var isRunning: Bool { state == .running }
+    var isWaiting: Bool { state == .waiting }
 }
 
 /// One file of `~/.claude/sessions`: a Claude Code process and what it is doing. The files are
@@ -35,13 +44,21 @@ struct LiveSessionRecord: Decodable, Equatable {
     var chatID: String { hostSessionId ?? sessionId }
     var isBusy: Bool { status == "busy" }
 
+    private var state: AgentSession.State {
+        switch status {
+        case "busy": return .running
+        case "waiting": return .waiting
+        default: return .idle
+        }
+    }
+
     var session: AgentSession {
         let project = AgentProject.name(cwd: cwd)
         return AgentSession(
             id: chatID,
             title: AgentProject.title(name, fallback: project),
             project: project,
-            isRunning: isBusy,
+            state: state,
             since: Date(timeIntervalSince1970: (statusUpdatedAt ?? startedAt ?? 0) / 1000),
             link: hostSessionId.flatMap(ClaudeLink.chat)
         )
@@ -66,7 +83,7 @@ struct StoredChatRecord: Decodable, Equatable {
             id: sessionId,
             title: AgentProject.title(title, fallback: project),
             project: project,
-            isRunning: false,
+            state: .idle,
             since: Date(timeIntervalSince1970: (lastActivityAt ?? 0) / 1000),
             link: ClaudeLink.chat(sessionId)
         )
@@ -100,11 +117,13 @@ enum ClaudeLink {
 enum AgentLists {
     static let recentLimit = 20
 
-    /// Running sessions first, the longest running on top; then idle ones, the latest first.
+    /// Sessions waiting for the user first, then running ones, each the longest on top; then
+    /// idle ones, the latest first.
     static func live(_ records: [LiveSessionRecord]) -> [AgentSession] {
         let sessions = newest(records).map(\.session)
+        let waiting = sessions.filter(\.isWaiting).sorted { $0.since < $1.since }
         let running = sessions.filter(\.isRunning).sorted { $0.since < $1.since }
-        return running + sessions.filter { !$0.isRunning }
+        return waiting + running + sessions.filter { $0.state == .idle }
     }
 
     /// One record per chat, the latest first. A resumed chat can leave an older process behind;
@@ -127,19 +146,31 @@ enum AgentLists {
     }
 }
 
-/// Picks out sessions that stopped working since the last look. Only a session seen busy and
-/// then idle counts: one that was closed or crashed, or that is in any other state, doesn't.
-/// Claude Code doesn't say whether the work succeeded, only that it is no longer busy.
+/// Picks out sessions that stopped working, or started waiting for the user, since the last look.
 struct AgentWatch {
     static let doneSeconds: TimeInterval = 4
+    static let waitingSeconds: TimeInterval = 5
 
     private var working: Set<String> = []
+    /// Nil before the first look, whose sessions are not news.
+    private var waiting: Set<String>?
 
+    /// Only a session seen busy and then idle counts: one that was closed or crashed, or that is
+    /// in any other state, doesn't. Claude Code doesn't say whether the work succeeded, only that
+    /// it is no longer busy.
     mutating func newlyDone(in records: [LiveSessionRecord]) -> Set<String> {
         let chats = AgentLists.newest(records)
         let done = working.intersection(chats.filter { $0.status == "idle" }.map(\.chatID))
         working = working.intersection(chats.map(\.chatID)).subtracting(done)
             .union(chats.filter(\.isBusy).map(\.chatID))
         return done
+    }
+
+    /// Each wait is reported once, until the session stops waiting.
+    mutating func newlyWaiting(in sessions: [AgentSession]) -> Set<String> {
+        let now = Set(sessions.filter(\.isWaiting).map(\.id))
+        defer { waiting = now }
+        guard let waiting else { return [] }
+        return now.subtracting(waiting)
     }
 }

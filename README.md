@@ -15,9 +15,10 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   sideways look while the timer is paused, a red head shake when a CI build fails and a hop
   when one passes. Beside the face, level with it so the notch stays narrow, sit the working
   Claude Code sessions (a turning orange star, on the left) and the running builds (turning
-  yellow arrows, on the right), each with how many there are. The sessions can be turned off
-  in Settings ("Show running agents beside the eyes"). With the face turned off, builds use
-  the wings and sessions aren't shown.
+  yellow arrows, on the right), each with how many there are. Sessions waiting for your answer
+  get a yellow speech bubble next to the star. The sessions can be turned off
+  in Settings ("Show agents beside the eyes"). With the face turned off, builds use
+  the wings and sessions only show the moment they need you or finish.
   Copying runs a green light around the edge of the notch; a screenshot flashes it and runs
   a blue one (with Reduce Motion on, the edge only lights up).
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
@@ -97,10 +98,12 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     requests that were already there at launch, or in a repository just added, are not
     announced.
   - Agents: the Claude Code sessions open on this Mac, from the Claude app or a terminal
-    (running ones first, with how long they have been at it), and the Claude app's 20 most
+    (those waiting for you first, then running ones, with how long they have been at it), and the Claude app's 20 most
     recent chats that aren't archived. Click one to open it in the Claude app; sessions started in a
     terminal are only listed. Chats on claude.ai and cloud sessions are not shown.
-    When a session stops working the closed notch says "Done", with a green light, and keeps a
+    When a session stops to ask a question or for a permission, the closed notch says
+    "Needs you" for a moment and keeps a yellow mark until you answer (looking at the notch
+    doesn't clear it). When a session stops working the closed notch says "Done", with a green light, and keeps a
     check mark until you hover or open it. Claude Code doesn't tell whether the work succeeded.
 - Every display gets its own notch (turn off "Show the notch on every display" in Settings
   to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under
@@ -299,7 +302,7 @@ Tests/NotchIslandKitTests/            pure-logic tests
   across all of them, so adding folders doesn't add `git` or `gh` calls. Two repositories
   with the same name show their parent folder ("api · Work").
 - The Agents tab reads files Claude keeps for itself: `~/.claude/sessions/*.json` (one per
-  open session: process, folder, title, busy or idle) and the chat list in
+  open session: process, folder, title, and whether it is busy, idle or waiting for you) and the chat list in
   `~/Library/Application Support/Claude/claude-code-sessions`. Only titles, folders, times and
   status are kept; conversations and the key files next to the sessions are never opened. The
   format is undocumented, so a Claude update can break it; the tab then says it couldn't read

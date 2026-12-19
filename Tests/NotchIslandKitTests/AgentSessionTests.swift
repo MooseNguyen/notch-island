@@ -13,7 +13,7 @@ struct AgentSessionParsingTests {
     @Test func readsABusySession() {
         let json = #"{"pid":42,"sessionId":"c3","hostSessionId":"local_62f3-ab","cwd":"/Users/me/Dev/app/.claude/worktrees/fix-1","name":"Fix it","status":"busy","statusUpdatedAt":5000,"somethingNew":[1]}"#
         let session = LiveSessionRecord.parse(utf8(json))?.session
-        #expect(session == AgentSession(id: "local_62f3-ab", title: "Fix it", project: "app", isRunning: true, since: unixDate(5), link: url("claude://code/continue?session=local_62f3-ab")))
+        #expect(session == AgentSession(id: "local_62f3-ab", title: "Fix it", project: "app", state: .running, since: unixDate(5), link: url("claude://code/continue?session=local_62f3-ab")))
     }
 
     @Test func missingFieldsStillGiveARow() {
@@ -41,6 +41,12 @@ struct AgentListTests {
     @Test func runningComesFirstLongestOnTop() {
         let sessions = AgentLists.live([live("old-idle", at: 1), live("late", status: "busy", at: 9), live("idle", at: 5), live("early", status: "busy", at: 3)])
         #expect(sessions.map(\.title) == ["early", "late", "idle", "old-idle"])
+    }
+
+    @Test func waitingComesBeforeRunningLongestOnTop() {
+        let sessions = AgentLists.live([live("busy", status: "busy", at: 1), live("new", status: "waiting", at: 9), live("idle", at: 10), live("old", status: "waiting", at: 5)])
+        #expect(sessions.map(\.title) == ["old", "new", "busy", "idle"])
+        #expect(sessions.map(\.state) == [.waiting, .waiting, .running, .idle])
     }
 
     @Test func aChatWithTwoProcessesShowsItsNewestStatus() {
@@ -138,6 +144,18 @@ struct AgentWatchTests {
         let third = watch.newlyDone(in: [live("a"), live("closed"), live("asks")])
         #expect(third == ["local_asks"])
     }
+
+    @Test func aWaitIsAnnouncedOnceUntilItEnds() {
+        var watch = AgentWatch()
+        func look(_ records: LiveSessionRecord...) -> Set<String> { watch.newlyWaiting(in: AgentLists.live(records)) }
+        // Already waiting at the first look: not news.
+        #expect(look(live("old", status: "waiting"), live("a", status: "busy")).isEmpty)
+        #expect(look(live("old", status: "waiting"), live("a", status: "waiting")) == ["local_a"])
+        #expect(look(live("old", status: "waiting"), live("a", status: "waiting")).isEmpty)
+        // "old" was closed and "a" answered; "a" asking again is a new wait.
+        #expect(look(live("a", status: "busy")).isEmpty)
+        #expect(look(live("a", status: "waiting")) == ["local_a"])
+    }
 }
 
 struct FinishedWorkTests {
@@ -159,5 +177,68 @@ struct FinishedWorkTests {
         center.post(finished: FinishedWork(builds: [7]), as: .ciPassed(repo: "app", count: 1), duration: 60)
         #expect(center.edgeLight == nil)
         #expect(center.finished.builds == [7])
+    }
+}
+
+struct AgentsWaitingTests {
+    @Test func aFailedBuildWinsAndDoneLoses() {
+        let waiting = LiveActivity.agentsWaiting(count: 1)
+        #expect(LiveActivityResolver.resolve([.agentsDone(count: 1), .reviewRequested(repo: "app", count: 1), waiting]) == waiting)
+        #expect(LiveActivityResolver.resolve([waiting, .ciFailed(repo: "app", count: 1)]) == .ciFailed(repo: "app", count: 1))
+        #expect(FaceMood.resolve(isOpen: false, activity: waiting) == .alert)
+    }
+
+    @Test func doneIsHeldBackOnlyWhenTheOthersFillTheRoom() {
+        #expect(RunningBand.showsDone(1, running: 1, waiting: 0))
+        #expect(RunningBand.showsDone(1, running: 0, waiting: 1))
+        #expect(!RunningBand.showsDone(1, running: 1, waiting: 1))
+        #expect(!RunningBand.showsDone(0, running: 0, waiting: 0))
+    }
+}
+
+@MainActor
+struct AgentServiceTests {
+    @Test func aWaitIsAnnouncedAndGoesAwayWithTheAnswer() async throws {
+        let home = makeTemporaryDirectory()
+        defer { deleteFile(home) }
+        makeFolder(named: ".claude", in: home)
+        let claude = home.appendingPathComponent(".claude")
+        makeFolder(named: "sessions", in: claude)
+        let file = claude.appendingPathComponent("sessions").appendingPathComponent("1.json")
+        func write(_ status: String) {
+            writeText(#"{"pid":\#(ownProcessID()),"sessionId":"a","status":"\#(status)"}"#, to: file)
+        }
+        write("busy")
+        let settings = AppSettings(defaults: freshDefaults())
+        let activities = LiveActivityCenter()
+        let service = AgentService(settings: settings, activities: activities, home: home)
+        service.start()
+        try await wait { service.runningCount == 1 }
+
+        write("waiting")
+        try await wait { service.waitingCount == 1 }
+        #expect(service.runningCount == 0)
+        #expect(activities.current == .agentsWaiting(count: 1))
+        // Looking at the notch doesn't answer the session.
+        activities.clearFinished()
+        #expect(service.waitingCount == 1)
+
+        write("busy")
+        try await wait { service.waitingCount == 0 }
+        #expect(activities.current == nil)
+
+        write("waiting")
+        try await wait { service.waitingCount == 1 }
+        settings.agentsBesideEyes = false
+        try await wait { service.waitingCount == 0 }
+        #expect(activities.current == nil)
+    }
+
+    /// Gives file events up to five seconds to arrive.
+    private func wait(until condition: () -> Bool) async throws {
+        for _ in 0..<100 where !condition() {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(condition())
     }
 }
