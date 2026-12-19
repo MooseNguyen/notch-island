@@ -8,6 +8,7 @@ struct SettingsView: View {
     let micHotKeyAvailable: Bool
     let plainTextHotKeyAvailable: Bool
     @ObservedObject var updates: UpdateService
+    let mediaKeys: MediaKeyInterceptor
     @State private var newZone = ""
     @State private var zoneError: String?
 
@@ -34,6 +35,7 @@ struct SettingsView: View {
                 Toggle("Show the face under the notch", isOn: $settings.eyesEnabled)
                 Toggle("Animate copies and screenshots", isOn: $settings.captureAnimationsEnabled)
                 Toggle("Show volume and brightness on the notch", isOn: $settings.hudEnabled)
+                SystemHUDToggle(settings: settings, mediaKeys: mediaKeys)
                 Toggle("Add new screenshots to the Tray", isOn: $settings.screenshotsToTray)
                 LabeledContent("Toggle the notch", value: HotKey.toggleLabel(available: hotKeyAvailable))
                 LabeledContent("Mute or unmute the microphone", value: HotKey.label("⌃⌥M", available: micHotKeyAvailable))
@@ -161,13 +163,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let micHotKeyAvailable: () -> Bool
     private let plainTextHotKeyAvailable: () -> Bool
     private let updates: UpdateService
+    private let mediaKeys: MediaKeyInterceptor
     /// The app in front before Settings opened; it gets the focus back on close.
     private var previousApp: NSRunningApplication?
 
-    init(settings: AppSettings, updates: UpdateService, hotKeyAvailable: @escaping () -> Bool, micHotKeyAvailable: @escaping () -> Bool,
+    init(settings: AppSettings, updates: UpdateService, mediaKeys: MediaKeyInterceptor, hotKeyAvailable: @escaping () -> Bool, micHotKeyAvailable: @escaping () -> Bool,
          plainTextHotKeyAvailable: @escaping () -> Bool) {
         self.settings = settings
         self.updates = updates
+        self.mediaKeys = mediaKeys
         self.hotKeyAvailable = hotKeyAvailable
         self.micHotKeyAvailable = micHotKeyAvailable
         self.plainTextHotKeyAvailable = plainTextHotKeyAvailable
@@ -177,7 +181,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(
                 rootView: SettingsView(settings: settings, launchAtLogin: launchAtLogin, hotKeyAvailable: hotKeyAvailable(), micHotKeyAvailable: micHotKeyAvailable(),
-                                     plainTextHotKeyAvailable: plainTextHotKeyAvailable(), updates: updates)
+                                     plainTextHotKeyAvailable: plainTextHotKeyAvailable(), updates: updates, mediaKeys: mediaKeys)
             ))
             window.title = "NotchIsland Settings"
             window.styleMask = [.titled, .closable]

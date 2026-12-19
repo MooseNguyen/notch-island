@@ -2,8 +2,9 @@
 
 A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" style dock.
 
-- **Closed:** a black pill around the notch. Its wings show the volume/brightness HUD or
-  a live activity (copy/screenshot, files sent with AirDrop, download in progress or done,
+- **Closed:** a black pill around the notch. A volume or brightness change shows for a moment
+  in a strip under the face, as bars with a wave running through them. The wings show a live
+  activity (copy/screenshot, files sent with AirDrop, download in progress or done,
   Pomodoro, low battery or fully charged, a new version out, microphone muted, camera or
   microphone in use by another app, charger plugged, meeting soon, GitHub Actions builds
   running, just failed or just passed, music playing with its cover). Downloads show a percentage for Safari and the size so far for other browsers.
@@ -145,6 +146,7 @@ Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 | Downloads folder | First launch (download watcher) | Download-in-progress wing |
 | Automation (Spotify, Music) | Only if the media adapter is unavailable: the first time you use the play buttons, or the card or Music tab shows while a player is open | Play/pause/skip and cover art |
 | Camera | You press **Show Camera** on the Mirror card | Mirror card on the Island tab |
+| Accessibility | You turn on **Hide the macOS volume and brightness overlay** in Settings (off by default) | Taking the volume and brightness keys |
 | Location | The Clock & Weather card first shows (Island tab) | The weather where you are |
 
 Weather: while the Clock & Weather card is on screen, and at most every 30 minutes, the app
@@ -162,8 +164,11 @@ the Mirror card's own camera is left out). Nothing is recorded or stored.
 Shortcuts run through Apple's `/usr/bin/shortcuts`, by identifier, so a shortcut's name can
 never be read as an option. A shortcut may ask for its own permissions when it runs.
 
-No Accessibility or Screen Recording permission is needed: pointer tracking uses
-NSEvent global monitors and the hotkey uses Carbon `RegisterEventHotKey`.
+Accessibility is only used to hide the macOS volume and brightness overlay: the app then
+takes those keys with an event tap and sets the level itself. The tap receives system-defined
+events (media keys) only, never typed keys, and nothing is logged. Everything else works
+without it: pointer tracking uses NSEvent global monitors and the hotkey uses Carbon
+`RegisterEventHotKey`. Screen Recording is never needed.
 
 ## Data on disk
 
@@ -188,7 +193,7 @@ Sources/NotchIslandKit/
   Core/         panel, window controller, geometry, pointer/swipe logic, hotkey
   UI/           notch shape, open/closed content, wings, shared components
   LiveActivity/ activity model, priority resolver, publishing center
-  HUD/          volume (CoreAudio), brightness (private DisplayServices), HUD service
+  HUD/          volume (CoreAudio), brightness (private DisplayServices), HUD service, media keys
   Eyes/         eye maths and view
   Clipboard/    history, secret detection, transforms, service, tab
   Tray/ Timer/ Calendar/ Island/ Tools/ Settings/
@@ -207,7 +212,7 @@ Tests/NotchIslandKitTests/            pure-logic tests
   file-system event source and only poll while a partial file exists; CPU, memory and network
   sampling runs only while the Island tab is visible; the eyes redraw only when where they look changes
   (snapped to quarter points) and once per blink. Looping motions (the sleeping face, the
-  nod to music, the Now Playing bars, the icon of a running build) run in Core Animation at 15–60 frames a second, so they
+  nod to music, the Now Playing bars, the volume/brightness wave, the icon of a running build) run in Core Animation at 15–60 frames a second, so they
   cost the app nothing per frame; a SwiftUI `repeatForever` animation re-laid out the whole
   notch on every frame (about 7 % CPU, and much more in WindowServer, while the face slept).
 - **Secrets.** Pasteboard entries marked concealed/transient (password managers) are never
@@ -217,7 +222,12 @@ Tests/NotchIslandKitTests/            pure-logic tests
 ## Known limitations
 
 - Brightness uses a private framework; if Apple removes the symbol the brightness HUD
-  turns itself off. The native macOS HUD still appears alongside ours.
+  turns itself off. The macOS overlay appears alongside ours unless it is hidden in Settings.
+- Hiding the macOS overlay: keys the app can't act on go back to macOS, which then shows its
+  overlay (HDMI outputs without a volume, brightness with the lid closed, ⌘/⌃/⌥ combinations).
+  The volume feedback sound is not played. Builds are ad-hoc signed, so after a new build or
+  an update macOS may need the permission again: remove NotchIsland from the Accessibility
+  list, then turn the switch off and on.
 - On displays without a hardware notch the fake notch is as tall as the menu bar.
 - Bluetooth batteries come from `system_profiler` (no Bluetooth permission needed), read
   once a minute while the Island tab is showing. Devices that don't report a battery show

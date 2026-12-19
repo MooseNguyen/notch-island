@@ -43,6 +43,7 @@ struct NotchRootView: View {
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: model.selectedTab)
         .animation(.spring(response: 0.38, dampingFraction: 0.82), value: model.jsonExpanded)
         .animation(.spring(response: 0.32, dampingFraction: 0.85), value: model.eyesEnabled)
+        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: model.hudVisible)
         .animation(.spring(response: 0.32, dampingFraction: 0.85), value: model.closedWingWidth)
         .preferredColorScheme(.dark)
     }

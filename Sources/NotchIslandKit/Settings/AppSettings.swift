@@ -11,6 +11,7 @@ final class AppSettings: ObservableObject {
         static let worldClocks = "worldClocks"
         static let captureAnimationsEnabled = "captureAnimationsEnabled"
         static let hudEnabled = "hudEnabled"
+        static let hidesSystemHUD = "hidesSystemHUD"
         static let screenshotsToTray = "screenshotsToTray"
         static let timerSound = "timerSound"
         static let batteryAlerts = "batteryAlerts"
@@ -35,6 +36,8 @@ final class AppSettings: ObservableObject {
     @Published var worldClocks: [String] { didSet { defaults.set(worldClocks, forKey: Key.worldClocks) } }
     @Published var captureAnimationsEnabled: Bool { didSet { defaults.set(captureAnimationsEnabled, forKey: Key.captureAnimationsEnabled) } }
     @Published var hudEnabled: Bool { didSet { defaults.set(hudEnabled, forKey: Key.hudEnabled) } }
+    /// Handle the volume and brightness keys ourselves, so macOS shows no overlay. Needs Accessibility.
+    @Published var hidesSystemHUD: Bool { didSet { defaults.set(hidesSystemHUD, forKey: Key.hidesSystemHUD) } }
     @Published var screenshotsToTray: Bool { didSet { defaults.set(screenshotsToTray, forKey: Key.screenshotsToTray) } }
     @Published var timerSound: Bool { didSet { defaults.set(timerSound, forKey: Key.timerSound) } }
     @Published var batteryAlerts: Bool { didSet { defaults.set(batteryAlerts, forKey: Key.batteryAlerts) } }
@@ -69,6 +72,7 @@ final class AppSettings: ObservableObject {
         worldClocks = defaults.stringArray(forKey: Key.worldClocks) ?? ["Asia/Ho_Chi_Minh", "Australia/Sydney", "America/New_York"]
         captureAnimationsEnabled = defaults.object(forKey: Key.captureAnimationsEnabled) as? Bool ?? true
         hudEnabled = defaults.object(forKey: Key.hudEnabled) as? Bool ?? true
+        hidesSystemHUD = defaults.object(forKey: Key.hidesSystemHUD) as? Bool ?? false
         screenshotsToTray = defaults.object(forKey: Key.screenshotsToTray) as? Bool ?? true
         timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
         batteryAlerts = defaults.object(forKey: Key.batteryAlerts) as? Bool ?? true
