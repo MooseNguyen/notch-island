@@ -12,6 +12,7 @@ struct ToolsTabView: View {
     let onSettings: () -> Void
 
     @State private var noteStatus: String?
+    @Environment(\.react) private var react
     @State private var pickedColor: String?
 
     var body: some View {
@@ -35,7 +36,7 @@ struct ToolsTabView: View {
                                isOn: microphone.isMuted, onColor: .red, action: microphone.toggle)
                         .help("Mute or unmute the microphone for every app (⌃⌥M)")
                     toolButton("JSON", symbol: "curlybraces") { model.jsonExpanded = true }
-                        .help("Format or minify JSON")
+                        .help("Format, minify or compare JSON")
                     toolButton("Settings", symbol: "gearshape.fill", action: onSettings)
                 }
                 ShortcutsRow(shortcuts: shortcuts)
@@ -83,8 +84,10 @@ struct ToolsTabView: View {
             try notes.append(drafts.note)
             drafts.note = ""
             noteStatus = "Saved"
+            react(.saved)
         } catch {
             noteStatus = "Could not save the note."
+            react(.failed)
         }
     }
 
@@ -98,7 +101,8 @@ struct ToolsTabView: View {
     }
 }
 
-/// Full-size JSON formatter: input on the left, live output on the right.
+/// Full-size JSON editor. Pretty and Minify: input on the left, live output on the right.
+/// Compare: two inputs, then their differences.
 private struct JSONEditor: View {
     @ObservedObject var drafts: ToolDrafts
     let clipboard: ClipboardService
@@ -107,7 +111,7 @@ private struct JSONEditor: View {
 
     private var result: Result<String, JSONToolError>? {
         guard !drafts.json.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return JSONTool.format(drafts.json, mode: drafts.jsonPretty ? .pretty : .minify)
+        return JSONTool.format(drafts.json, mode: drafts.jsonMode == .minify ? .minify : .pretty)
     }
 
     private var output: String? {
@@ -120,38 +124,48 @@ private struct JSONEditor: View {
             HStack(spacing: 10) {
                 PillButton(title: "JSON", symbol: "chevron.left", action: onBack)
                     .help("Back to Tools")
-                SegmentedPills(options: [true, false], selection: $drafts.jsonPretty) { $0 ? "Pretty" : "Minify" }
+                SegmentedPills(options: ToolDrafts.JSONMode.allCases, selection: $drafts.jsonMode, title: \.title)
                 Spacer()
-                if let status {
-                    Text(status).font(.system(size: 11, weight: .semibold)).foregroundStyle(.green)
+                if drafts.jsonMode != .compare {
+                    if let status {
+                        Text(status).font(.system(size: 11, weight: .semibold)).foregroundStyle(.green)
+                    }
+                    PillButton(title: "Paste", symbol: "doc.on.clipboard") {
+                        drafts.json = NSPasteboard.general.string(forType: .string) ?? drafts.json
+                        status = nil
+                    }
+                    PillButton(title: "Clear", symbol: "xmark.circle") {
+                        drafts.json = ""
+                        status = nil
+                    }
+                    PillButton(title: "Copy", symbol: "doc.on.doc") {
+                        guard let output else { return }
+                        clipboard.copy(text: output)
+                        status = "Copied"
+                    }
+                    .disabled(output == nil)
                 }
-                PillButton(title: "Paste", symbol: "doc.on.clipboard") {
-                    drafts.json = NSPasteboard.general.string(forType: .string) ?? drafts.json
-                    status = nil
-                }
-                PillButton(title: "Clear", symbol: "xmark.circle") {
-                    drafts.json = ""
-                    status = nil
-                }
-                PillButton(title: "Copy", symbol: "doc.on.doc") {
-                    guard let output else { return }
-                    clipboard.copy(text: output)
-                    status = "Copied"
-                }
-                .disabled(output == nil)
             }
 
-            HStack(spacing: 10) {
-                PlaceholderEditor(text: $drafts.json, placeholder: "Paste or type JSON here", monospaced: true)
-                ScrollView {
-                    outputText
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .padding(10)
+            if drafts.jsonMode == .compare {
+                JSONCompareView(drafts: drafts)
+            } else {
+                HStack(spacing: 10) {
+                    PlaceholderEditor(text: $drafts.json, placeholder: "Paste or type JSON here", monospaced: true)
+                    ScrollView {
+                        outputText
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .padding(10)
+                    }
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.cardFill))
                 }
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.cardFill))
             }
         }
-        .onChange(of: drafts.json) { _, _ in status = nil }
+        .onChange(of: drafts.json) { _, _ in
+            status = nil
+            drafts.comparison = nil
+        }
+        .onChange(of: drafts.otherJSON) { _, _ in drafts.comparison = nil }
     }
 
     @ViewBuilder private var outputText: some View {
@@ -176,5 +190,20 @@ private struct JSONEditor: View {
 final class ToolDrafts: ObservableObject {
     @Published var note = ""
     @Published var json = ""
-    @Published var jsonPretty = true
+    /// The second text to compare; `json` is the first.
+    @Published var otherJSON = ""
+    @Published var jsonMode = JSONMode.pretty
+    @Published var comparison: JSONComparison?
+
+    enum JSONMode: CaseIterable {
+        case pretty, minify, compare
+
+        var title: String {
+            switch self {
+            case .pretty: return "Pretty"
+            case .minify: return "Minify"
+            case .compare: return "Compare"
+            }
+        }
+    }
 }

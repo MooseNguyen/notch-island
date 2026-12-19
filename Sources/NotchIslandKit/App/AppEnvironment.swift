@@ -65,7 +65,7 @@ final class AppEnvironment {
         downloads = DownloadWatcher(activities: activities)
         dev = DevService(settings: settings)
         ci = CIService(settings: settings, activities: activities)
-        agents = AgentService(settings: settings)
+        agents = AgentService(settings: settings, activities: activities)
         airDrop = AirDropSender(activities: activities)
         nowPlaying = NowPlayingService(activities: activities)
         shortcuts = ShortcutsService(settings: settings)

@@ -5,12 +5,10 @@ enum NotchMetrics {
     static let fakeNotchWidth: CGFloat = 190
     static let fakeNotchHeight: CGFloat = 32
     static let screenMargin: CGFloat = 40
-    /// Strip under the notch that holds the eyes.
-    static let eyeBandHeight: CGFloat = 18
-    /// Strip under the eyes that shows a volume or brightness change.
-    static let hudBandHeight: CGFloat = 30
-    /// Part of that strip left empty, to keep the bars away from the face.
-    static let hudBandGap: CGFloat = 8
+    /// Strip under the notch that holds the eyes; a volume or brightness change takes their place.
+    static let eyeBandHeight: CGFloat = 15
+    /// The volume or brightness strip needs more room than the face, for the moment it shows.
+    static let hudBandHeight: CGFloat = 22
     /// Gap between the eyes and the tab bar when open.
     static let eyeSpacing: CGFloat = 8
     /// Row of tab icons between the eyes and the tab content.
@@ -73,22 +71,21 @@ enum NotchMetrics {
         case .timer: size = CGSize(width: 860, height: 140)
         case .calendar: size = CGSize(width: 800, height: 230)
         case .music: size = CGSize(width: 860, height: 260)
-        case .dev: size = CGSize(width: 900, height: 320)
+        case .dev: size = CGSize(width: 1000, height: 330)
         case .agents: size = CGSize(width: 860, height: 260)
         case .tools: size = jsonExpanded ? maxContentSize : CGSize(width: 860, height: 190)
         }
         return CGSize(width: min(size.width, screenWidth - screenMargin), height: size.height)
     }
 
-    /// Height of the open notch: header level with the notch, eye band, the level strip while it
-    /// shows, a gap, tab bar, a gap, then content.
-    static func openHeight(notchHeight: CGFloat, contentHeight: CGFloat, hudVisible: Bool) -> CGFloat {
-        notchHeight + eyeBandHeight + (hudVisible ? hudBandHeight : 0) + eyeSpacing + tabBarHeight + tabBarSpacing + contentHeight
+    /// Height of the open notch: header level with the notch, eye band, a gap, tab bar, a gap, then content.
+    static func openHeight(notchHeight: CGFloat, contentHeight: CGFloat) -> CGFloat {
+        notchHeight + eyeBandHeight + eyeSpacing + tabBarHeight + tabBarSpacing + contentHeight
     }
 
-    /// Height of the closed notch; the eye band hangs below it when the eyes are on, then the
-    /// level strip while it shows.
+    /// Height of the closed notch; the eye band hangs below it when the eyes are on, or the
+    /// taller level strip while a volume or brightness change shows.
     static func closedHeight(notchHeight: CGFloat, eyesEnabled: Bool, hudVisible: Bool) -> CGFloat {
-        notchHeight + (eyesEnabled ? eyeBandHeight : 0) + (hudVisible ? hudBandHeight : 0)
+        notchHeight + (hudVisible ? hudBandHeight : eyesEnabled ? eyeBandHeight : 0)
     }
 }

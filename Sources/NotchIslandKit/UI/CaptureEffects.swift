@@ -11,34 +11,38 @@ extension CaptureKind {
     }
 }
 
-/// Each capture runs a light around the edge of the notch; a screenshot flashes it first, like a
-/// camera, while it is closed. Nothing is drawn or animated in between.
-struct CaptureLight: View {
+extension LiveActivityCenter.EdgeLight.Cause {
+    var tint: Color {
+        switch self {
+        case .capture(let kind): return kind.tint
+        case .success: return CaptureKind.text.tint
+        }
+    }
+}
+
+/// Each capture, and each build or session that finishes, runs a light around the edge of the notch. Nothing is drawn or animated in between.
+struct EdgeLight: View {
     @ObservedObject var activities: LiveActivityCenter
     let rim: NotchShape
-    let allowsFlash: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Light {
         var traced: CGFloat = 1
         var glow: Double = 0
-        var flash: Double = 0
     }
 
     var body: some View {
-        let kind = activities.lastCapture?.kind ?? .text
+        let tint = (activities.edgeLight?.cause ?? .success).tint
         let traces = !reduceMotion
-        let flashes = allowsFlash && !reduceMotion && kind == .screenshot
+        // Half of the line hides behind the notch.
+        let line = StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
         Color.clear
-            .keyframeAnimator(initialValue: Light(), trigger: activities.lastCapture?.id) { view, light in
+            .keyframeAnimator(initialValue: Light(), trigger: activities.edgeLight?.id) { view, light in
                 view.overlay {
-                    ZStack {
-                        rim.fill(Color.white.opacity(light.flash))
-                        rim.trim(from: 0, to: light.traced)
-                            .stroke(kind.tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                            .shadow(color: kind.tint, radius: 5)
-                            .opacity(light.glow)
-                    }
+                    rim.trim(from: 0, to: light.traced)
+                        .stroke(tint, style: line)
+                        .shadow(color: tint, radius: 5)
+                        .opacity(light.glow)
                 }
             } keyframes: { _ in
                 KeyframeTrack(\.traced) {
@@ -50,10 +54,26 @@ struct CaptureLight: View {
                     LinearKeyframe(1, duration: 0.6)
                     LinearKeyframe(0, duration: 0.4)
                 }
-                KeyframeTrack(\.flash) {
-                    MoveKeyframe(flashes ? 0.7 : 0)
-                    LinearKeyframe(0, duration: 0.3)
-                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A screenshot flashes the closed notch, like a camera.
+struct CaptureFlash: View {
+    @ObservedObject var activities: LiveActivityCenter
+    let shape: NotchShape
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let flashes = !reduceMotion && activities.lastCapture?.kind == .screenshot
+        Color.clear
+            .keyframeAnimator(initialValue: 0.0, trigger: activities.lastCapture?.id) { view, flash in
+                view.overlay { shape.fill(Color.white.opacity(flash)) }
+            } keyframes: { _ in
+                MoveKeyframe(flashes ? 0.7 : 0)
+                LinearKeyframe(0, duration: 0.3)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)

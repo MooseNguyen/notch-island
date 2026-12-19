@@ -97,6 +97,7 @@ struct TransportControls: View {
     @ObservedObject var nowPlaying: NowPlayingService
     let track: NowPlayingTrack
     let compact: Bool
+    @Environment(\.react) private var react
 
     var body: some View {
         HStack(spacing: compact ? 18 : 36) {
@@ -113,7 +114,10 @@ struct TransportControls: View {
 
     private func button(_ symbol: String, _ label: String, _ command: MediaCommand, size: CGFloat, action: @escaping () -> Void) -> some View {
         let enabled = track.supports(command) || (command == .togglePlayPause && (track.supports(.play) || track.supports(.pause)))
-        return IconButton(symbol: symbol, label: label, size: size, action: action)
+        return IconButton(symbol: symbol, label: label, size: size) {
+            action()
+            react(.musicControlled)
+        }
             .disabled(!enabled)
             .opacity(enabled ? 1 : 0.35)
     }

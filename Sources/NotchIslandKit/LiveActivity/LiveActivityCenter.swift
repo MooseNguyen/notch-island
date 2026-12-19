@@ -8,6 +8,20 @@ final class LiveActivityCenter: ObservableObject {
     /// The latest copy or screenshot. The id tells two of the same kind in a row apart.
     @Published private(set) var lastCapture: Capture?
 
+    /// The latest reason to run a light around the notch.
+    @Published private(set) var edgeLight: EdgeLight?
+    /// What finished since the notch was last opened.
+    @Published private(set) var finished = FinishedWork()
+
+    struct EdgeLight: Equatable {
+        enum Cause: Equatable {
+            case capture(CaptureKind), success
+        }
+
+        let id: Int
+        let cause: Cause
+    }
+
     struct Capture: Equatable {
         let id: Int
         let kind: CaptureKind
@@ -24,6 +38,7 @@ final class LiveActivityCenter: ObservableObject {
         active[slot] = activity
         if case .capture(let kind) = activity {
             lastCapture = Capture(id: (lastCapture?.id ?? 0) + 1, kind: kind)
+            light(.capture(kind))
         }
         if let duration {
             let work = DispatchWorkItem { [weak self] in self?.clear(slot: slot) }
@@ -31,6 +46,23 @@ final class LiveActivityCenter: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
         }
         publish()
+    }
+
+    /// Cheers for finished work and remembers it until the notch is opened.
+    func post(finished work: FinishedWork, as activity: LiveActivity, duration: TimeInterval) {
+        finished.add(work)
+        post(activity, duration: duration)
+        // Not when something more important shows, such as a failure at the same moment.
+        if current == activity { light(.success) }
+    }
+
+    /// The notch was looked at, or (`keeping` one kind) the other kind is no longer watched.
+    func clearFinished(keeping kept: FinishedWork = FinishedWork()) {
+        if finished != kept { finished = kept }
+    }
+
+    private func light(_ cause: EdgeLight.Cause) {
+        edgeLight = EdgeLight(id: (edgeLight?.id ?? 0) + 1, cause: cause)
     }
 
     /// Removes the activity of the same kind as `example`.

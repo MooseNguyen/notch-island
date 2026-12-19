@@ -13,7 +13,7 @@ final class NotchViewModel {
     var jsonExpanded = false
     /// Mirrors the "eyes" setting; the closed notch grows an eye band when on.
     var eyesEnabled = true
-    /// Mirrors the HUD service; the notch grows a strip while a volume or brightness change shows.
+    /// Mirrors the HUD service; a volume or brightness change takes the eyes' place.
     var hudVisible = false
     var notchSize = CGSize(width: NotchMetrics.fakeNotchWidth, height: NotchMetrics.fakeNotchHeight)
     var screenFrame = CGRect(x: 0, y: 0, width: 1512, height: 982)
@@ -25,6 +25,24 @@ final class NotchViewModel {
     /// The second the pointer last moved in; changes at most once a second (the face's idle clock).
     private(set) var pointerSecond = 0
 
+    /// The face's answer to something just done in the open notch; clears itself.
+    private(set) var reaction: FaceReaction?
+    @ObservationIgnored private var reactionEnd: DispatchWorkItem?
+
+    func react(_ reaction: FaceReaction) {
+        if let current = self.reaction, current.isAnswer, !reaction.isAnswer { return }
+        reactionEnd?.cancel()
+        self.reaction = reaction
+        let end = DispatchWorkItem { [weak self] in self?.reaction = nil }
+        reactionEnd = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + reaction.seconds, execute: end)
+    }
+
+    func clearReaction() {
+        reactionEnd?.cancel()
+        reaction = nil
+    }
+
     var contentSize: CGSize {
         NotchMetrics.contentSize(for: selectedTab, jsonExpanded: jsonExpanded, screenWidth: screenWidth)
     }
@@ -34,7 +52,7 @@ final class NotchViewModel {
         if isOpen {
             return CGSize(
                 width: contentSize.width + 2 * earRadius,
-                height: NotchMetrics.openHeight(notchHeight: notchSize.height, contentHeight: contentSize.height, hudVisible: hudVisible)
+                height: NotchMetrics.openHeight(notchHeight: notchSize.height, contentHeight: contentSize.height)
             )
         }
         return CGSize(

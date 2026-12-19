@@ -47,6 +47,8 @@ enum LiveActivity: Equatable {
     case reviewRequested(repo: String, count: Int)
     /// GitHub Actions runs just passed; `repo` is the newest one's.
     case ciPassed(repo: String, count: Int)
+    /// Claude sessions just stopped working.
+    case agentsDone(count: Int)
     case batteryAlert(BatteryAlert)
     /// A newer release is out (shown once per version).
     case update(version: String)
@@ -74,18 +76,19 @@ enum LiveActivity: Equatable {
         case .ciFailed: return 4
         case .reviewRequested: return 5
         case .ciPassed: return 6
-        case .batteryAlert: return 7
-        case .update: return 8
-        case .microphone(.cannotMute): return 9
-        case .microphone(.muted): return 10
-        case .inUse(.camera): return 11
-        case .inUse(.microphone): return 12
-        case .power: return 13
-        case .meeting: return 14
-        case .pomodoro: return 15
-        case .download: return 16
-        case .ciRunning: return 17
-        case .nowPlaying: return 18
+        case .agentsDone: return 7
+        case .batteryAlert: return 8
+        case .update: return 9
+        case .microphone(.cannotMute): return 10
+        case .microphone(.muted): return 11
+        case .inUse(.camera): return 12
+        case .inUse(.microphone): return 13
+        case .power: return 14
+        case .meeting: return 15
+        case .pomodoro: return 16
+        case .download: return 17
+        case .ciRunning: return 18
+        case .nowPlaying: return 19
         }
     }
 

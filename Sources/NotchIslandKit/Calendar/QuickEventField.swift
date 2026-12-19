@@ -4,6 +4,7 @@ import SwiftUI
 /// read before it is added to the default calendar. "Added" offers Undo for a few seconds.
 struct QuickEventField: View {
     @ObservedObject var service: CalendarService
+    @Environment(\.react) private var react
     @State private var text = ""
     @State private var added: (id: String, title: String)?
     @State private var failed = false
@@ -60,8 +61,10 @@ struct QuickEventField: View {
         guard let draft else { return }
         guard let id = service.add(draft) else {
             failed = true
+            react(.failed)
             return
         }
+        react(.saved)
         text = ""
         added = (id, draft.title)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoSeconds) {
@@ -71,6 +74,7 @@ struct QuickEventField: View {
 
     private func undo(_ id: String) {
         service.removeAdded(id)
+        react(.removed)
         added = nil
     }
 }

@@ -1,39 +1,214 @@
 import SwiftUI
 
-/// Listening ports, git repositories of the Dev folder and their GitHub Actions runs.
+/// Left: the repositories and the commands running in terminals, or CI runs and pull requests.
+/// Right: listening ports and Docker containers.
 struct DevTabView: View {
     @ObservedObject var service: DevService
     let ci: CIService
+    @State private var section = Section.terminals
+    @State private var showsAppPorts = false
+    @Environment(\.react) private var react
+
+    private enum Section: CaseIterable {
+        case terminals, ci
+
+        var title: String {
+            switch self {
+            case .terminals: return "Terminals"
+            case .ci: return "CI & PRs"
+            }
+        }
+    }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Card { ports }
-                .frame(width: 240)
-            Card { repos }
-            Card { CIRunsCard(service: ci) }
-                .frame(width: 300)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                SegmentedPills(options: Section.allCases, selection: $section, title: \.title)
+                switch section {
+                case .terminals:
+                    Card { repos }
+                        .frame(height: repoCardHeight)
+                    terminals
+                case .ci:
+                    Card { CIRunsCard(service: ci) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            Divider().overlay(Color.white.opacity(0.15))
+            machine
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .onAppear { service.setVisible(true) }
         .onDisappear { service.setVisible(false) }
+        .onChange(of: service.stopFailed) { old, new in if new.count > old.count { react(.failed) } }
+        .onChange(of: service.fetchFailed) { old, new in if new.count > old.count { react(.failed) } }
     }
 
-    // MARK: Ports
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(Theme.secondaryText)
+            .accessibilityAddTraits(.isHeader)
+    }
 
-    private var ports: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            CardTitle(text: "Ports", symbol: "network")
-            if service.ports.isEmpty {
-                EmptyTabMessage(symbol: "network.slash", text: "No listening ports.")
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.secondaryText)
+            .padding(.vertical, 2)
+    }
+
+    private func rowBackground() -> some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.cardFill)
+    }
+
+    // MARK: Terminals
+
+    /// Tall enough for three and a half repositories, the half hinting at more below.
+    private var repoCardHeight: CGFloat {
+        let rows = min(max(CGFloat(service.repos.count), 1.5), 3.5)
+        return 42 + rows * 36
+    }
+
+    @ViewBuilder private var terminals: some View {
+        if let jobs = service.jobs {
+            if jobs.isEmpty {
+                EmptyTabMessage(symbol: "terminal", text: "No terminals running.\nCommands running in iTerm, Terminal, VS Code or Cursor show up here.")
             } else {
                 ScrollView {
                     VStack(spacing: 4) {
-                        ForEach(service.ports) { port in
-                            portRow(port)
-                        }
+                        ForEach(jobs) { job in jobRow(job) }
                     }
                 }
                 .scrollIndicators(.never)
             }
+        } else {
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func jobRow(_ job: TerminalJob) -> some View {
+        let place = [job.folder.map(abbreviated), job.host?.name].compactMap { $0 }.joined(separator: " · ")
+        return Button {
+            service.showTerminal(of: job)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "play.circle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.green)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: job.title)
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text(verbatim: place)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer(minLength: 6)
+                Text(verbatim: job.ageLabel)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.secondaryText)
+                    .monospacedDigit()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(rowBackground())
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .disabled(job.host == nil)
+        .help(job.host.map { "Show " + $0.name } ?? "")
+        .accessibilityLabel("\(job.title), \(place), running for \(job.ageLabel)")
+    }
+
+    // MARK: Ports and containers
+
+    private var machine: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                ports
+                containers
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollIndicators(.never)
+    }
+
+    @ViewBuilder private var ports: some View {
+        let appPorts = service.ports.filter(\.isFromApp)
+        let devPorts = service.ports.filter { !$0.isFromApp }
+        sectionTitle("DEV SERVERS")
+        if devPorts.isEmpty { note("No dev servers listening.") }
+        ForEach(devPorts) { port in portRow(port) }
+        if !appPorts.isEmpty {
+            Button {
+                showsAppPorts.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: showsAppPorts ? "chevron.down" : "chevron.right").font(.system(size: 8, weight: .bold))
+                    Text(verbatim: String(appPorts.count) + (appPorts.count == 1 ? " port" : " ports") + " of macOS and apps")
+                }
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Theme.secondaryText)
+                .frame(height: 18)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(showsAppPorts ? "Shown" : "Hidden")
+            if showsAppPorts {
+                ForEach(appPorts) { port in portRow(port) }
+            }
+        }
+    }
+
+    @ViewBuilder private var containers: some View {
+        sectionTitle("CONTAINERS").padding(.top, 6)
+        switch service.containers {
+        case .loading: ProgressView().controlSize(.small)
+        case .notInstalled: note("Docker isn't installed.")
+        case .unavailable: note("Docker isn't running.")
+        case .list(let list) where list.isEmpty: note("No containers running.")
+        case .list(let list): ForEach(list) { container in containerRow(container) }
+        }
+    }
+
+    private func containerRow(_ container: DockerContainer) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "shippingbox.circle.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(tint(container.health))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: container.name)
+                    .font(.system(size: 11, weight: .bold))
+                    .lineLimit(1)
+                Text(verbatim: container.image)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            Text(verbatim: container.status)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(container.health == .unhealthy ? .red : Theme.secondaryText)
+                .fixedSize()
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(rowBackground())
+        .help(container.image)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func tint(_ health: DockerContainer.Health) -> Color {
+        switch health {
+        case .healthy: return .green
+        case .running: return Color(red: 0.35, green: 0.75, blue: 1.0)
+        case .starting, .paused: return .yellow
+        case .unhealthy: return .red
         }
     }
 
@@ -45,6 +220,9 @@ struct DevTabView: View {
                 service.openInBrowser(port)
             } label: {
                 HStack(spacing: 8) {
+                    Image(systemName: "globe")
+                        .font(.system(size: 12))
+                        .foregroundStyle(port.isFromApp ? Theme.secondaryText : .green)
                     Text(port.portLabel)
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .frame(width: 64, alignment: .leading)
@@ -70,13 +248,17 @@ struct DevTabView: View {
                 stopButton(port)
             }
         }
-        .frame(height: 22)
+        .frame(height: 20)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(rowBackground())
     }
 
     private func stopButton(_ port: ListeningPort) -> some View {
         let armed = service.isArmed(port)
         return Button {
             service.tapStop(port)
+            if armed { react(.removed) }
         } label: {
             Text(armed ? "Stop?" : "Stop")
                 .font(.system(size: 10, weight: .bold))
@@ -140,7 +322,6 @@ struct DevTabView: View {
         }
         .frame(minHeight: 30)
     }
-
 
     /// The folder itself when there is one, else how many.
     private var foldersTitle: String {

@@ -77,7 +77,7 @@ final class NotchWindowController {
         )
         let panelSize = CGSize(
             width: NotchMetrics.maxContentSize.width + 2 * (Self.earRadius + Self.shadowPadding),
-            height: NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: NotchMetrics.maxContentSize.height, hudVisible: true)
+            height: NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: NotchMetrics.maxContentSize.height)
                 + Self.shadowPadding
         )
         panel.setFrame(NotchMetrics.panelFrame(screenFrame: screen.frame, contentSize: panelSize), display: true)
@@ -118,6 +118,8 @@ final class NotchWindowController {
     private func handleHover(inside: Bool, dragging: Bool) {
         // Dragging a file onto the closed notch always opens it so it can take the drop.
         if !model.isOpen, !environment.settings.openOnHover, !dragging {
+            // Looking is enough to dismiss the check marks, even if it doesn't open the notch.
+            if inside { environment.activities.clearFinished() }
             return
         }
         if inside, model.isOpen { enteredSinceOpen = true }
@@ -164,7 +166,7 @@ final class NotchWindowController {
         case .right: model.cycleTab(by: 1, within: environment.settings.enabledTabs)
         case .up:
             // Only above the tab content, so scrolling a list never closes the notch.
-            let chromeHeight = NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: 0, hudVisible: model.hudVisible)
+            let chromeHeight = NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: 0)
             if location.y >= screen.frame.maxY - chromeHeight { close() }
         case .down:
             break
@@ -201,6 +203,8 @@ final class NotchWindowController {
         }
         enteredSinceOpen = hotZone().contains(NSEvent.mouseLocation)
         model.isOpen = true
+        model.react(.greeting)
+        environment.activities.clearFinished()
         panel.ignoresMouseEvents = false
     }
 
@@ -208,6 +212,9 @@ final class NotchWindowController {
         cancelPendingHover()
         guard model.isOpen else { return }
         model.isOpen = false
+        model.clearReaction()
+        // What finished while it was open has been seen.
+        environment.activities.clearFinished()
         // A lock lasts one opening, so the next hover-open behaves normally.
         model.isLocked = false
         panel.ignoresMouseEvents = true

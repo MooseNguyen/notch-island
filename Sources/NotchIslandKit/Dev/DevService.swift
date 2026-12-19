@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Darwin
 import os
 
 struct RepoSnapshot: Identifiable, Equatable {
@@ -14,10 +15,13 @@ struct RepoSnapshot: Identifiable, Equatable {
     var name: String { url.lastPathComponent }
 }
 
-/// Listening ports and git repositories for the Dev tab. Polls only while the tab is visible;
+/// Listening ports, terminal commands, containers and git repositories for the Dev tab. Polls only while the tab is visible;
 /// every command runs off the main thread.
 final class DevService: ObservableObject {
     @Published private(set) var ports: [ListeningPort] = []
+    /// Commands running in terminals; nil until the first look.
+    @Published private(set) var jobs: [TerminalJob]?
+    @Published private(set) var containers = ContainersPhase.loading
     @Published private(set) var repos: [RepoSnapshot] = []
     @Published private(set) var folderExists = true
     @Published private(set) var fetching: Set<URL> = []
@@ -28,18 +32,26 @@ final class DevService: ObservableObject {
     @Published private(set) var now = Date()
 
     static let portInterval: TimeInterval = 3
+    static let containerInterval: TimeInterval = 5
     static let repoInterval: TimeInterval = 10
 
     private let settings: AppSettings
+    private let dockerCandidates: [String]
     private let queue = DispatchQueue(label: "dev.notchisland.devtab", qos: .utility)
+    /// Its own queue: a Docker that doesn't answer must not hold up the rest.
+    private let dockerQueue = DispatchQueue(label: "dev.notchisland.devtab.docker", qos: .utility)
     private var timers: [Timer] = []
     private var folderObserver: AnyCancellable?
     private var portsInFlight = false
     private var reposInFlight = false
+    private var jobsInFlight = false
+    private var containersInFlight = false
     private let log = Logger(subsystem: "dev.notchisland.app", category: "dev")
 
-    init(settings: AppSettings) {
+    /// - Parameter dockerCandidates: where to look for the `docker` command, in order.
+    init(settings: AppSettings, dockerCandidates: [String] = DockerPS.candidates(home: NSHomeDirectory())) {
         self.settings = settings
+        self.dockerCandidates = dockerCandidates
         folderObserver = settings.$devFolders.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.refreshRepos() }
         }
@@ -60,9 +72,15 @@ final class DevService: ObservableObject {
         case .started: break
         }
         refreshPorts()
+        refreshJobs()
+        refreshContainers()
         refreshRepos()
         timers = [
-            Timer.scheduledTimer(withTimeInterval: Self.portInterval, repeats: true) { [weak self] _ in self?.refreshPorts() },
+            Timer.scheduledTimer(withTimeInterval: Self.portInterval, repeats: true) { [weak self] _ in
+                self?.refreshPorts()
+                self?.refreshJobs()
+            },
+            Timer.scheduledTimer(withTimeInterval: Self.containerInterval, repeats: true) { [weak self] _ in self?.refreshContainers() },
             Timer.scheduledTimer(withTimeInterval: Self.repoInterval, repeats: true) { [weak self] _ in self?.refreshRepos() },
         ]
         timers.forEach { $0.tolerance = 0.5 }
@@ -81,7 +99,7 @@ final class DevService: ObservableObject {
             let ports = Self.scanPorts()
             DispatchQueue.main.async {
                 self?.portsInFlight = false
-                if let ports { self?.ports = ports }
+                if let ports, ports != self?.ports { self?.ports = ports }
             }
         }
     }
@@ -129,7 +147,60 @@ final class DevService: ObservableObject {
     private static func scanPorts() -> [ListeningPort]? {
         // lsof exits 1 when nothing is listening; treat that as an empty list.
         let output = CommandRunner.run(LsofParser.command) ?? ""
-        return LsofParser.parse(output, currentUser: getuid())
+        let home = NSHomeDirectory()
+        return LsofParser.parse(output, currentUser: getuid()).map { port in
+            var port = port
+            port.isFromApp = ProcessLookup.path(of: port.pid).map { InstalledPrograms.contains($0, home: home) } ?? false
+            return port
+        }
+    }
+
+    // MARK: - Terminals
+
+    func refreshJobs() {
+        guard !jobsInFlight else { return }
+        jobsInFlight = true
+        queue.async { [weak self] in
+            let jobs = CommandRunner.run(TerminalJobs.command).map { output in
+                TerminalJobs.parse(output, currentUser: getuid()).map { job in
+                    var job = job
+                    job.folder = ProcessLookup.folder(of: job.pid)
+                    return job
+                }
+            }
+            DispatchQueue.main.async {
+                self?.jobsInFlight = false
+                if let jobs, jobs != self?.jobs { self?.jobs = jobs }
+            }
+        }
+    }
+
+    /// Brings the app the command runs in to the front.
+    func showTerminal(of job: TerminalJob) {
+        guard let host = job.host,
+              let app = host.appPath.map({ URL(fileURLWithPath: $0) })
+                ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.terminalBundleIDs[0]) else { return }
+        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    // MARK: - Containers
+
+    func refreshContainers() {
+        guard !containersInFlight else { return }
+        containersInFlight = true
+        let candidates = dockerCandidates
+        dockerQueue.async { [weak self] in
+            let phase: ContainersPhase
+            if let docker = candidates.first(where: FileManager.default.isExecutableFile) {
+                phase = CommandRunner.run(DockerPS.command(executable: docker)).map { .list(DockerPS.parse($0)) } ?? .unavailable
+            } else {
+                phase = .notInstalled
+            }
+            DispatchQueue.main.async {
+                self?.containersInFlight = false
+                if phase != self?.containers { self?.containers = phase }
+            }
+        }
     }
 
     // MARK: - Repositories
@@ -193,5 +264,23 @@ final class DevService: ObservableObject {
             lastCommit: CommandRunner.run(GitCommand.lastCommit(repo: url)).flatMap(GitStatusParser.parseLastCommit),
             label: label
         )
+    }
+}
+
+/// Facts about a running process, straight from the kernel.
+private enum ProcessLookup {
+    static func path(of pid: Int32) -> String? {
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    static func folder(of pid: Int32) -> String? {
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
+        return withUnsafeBytes(of: &info.pvi_cdir.vip_path) { bytes in
+            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+        }
     }
 }

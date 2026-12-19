@@ -68,8 +68,12 @@ final class CIService: ObservableObject {
             watch(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsUnlocked")) { $0.locked = false },
         ]
         settingsObservers = [
-            settings.$ciWatchInBackground.dropFirst().sink { [weak self] _ in
-                DispatchQueue.main.async { self?.pollingConditionsChanged() }
+            settings.$ciWatchInBackground.dropFirst().sink { [weak self] watches in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if !watches { self.activities.clearFinished(keeping: FinishedWork(sessions: self.activities.finished.sessions)) }
+                    self.pollingConditionsChanged()
+                }
             },
             settings.$devFolders.dropFirst().sink { [weak self] _ in
                 DispatchQueue.main.async { self?.refresh() }
@@ -154,7 +158,7 @@ final class CIService: ObservableObject {
                 activities.post(failed, duration: CIActivity.failureSeconds)
             }
             if let passed = CIActivity.passed(results.passed) {
-                activities.post(passed, duration: CIActivity.passSeconds)
+                activities.post(finished: FinishedWork(builds: Set(results.passed.map(\.id))), as: passed, duration: CIActivity.passSeconds)
             }
         }
         if let asked = result.pullRequests {

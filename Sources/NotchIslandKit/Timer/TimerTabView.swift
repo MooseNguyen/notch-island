@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TimerTabView: View {
     @ObservedObject var service: PomodoroService
+    @Environment(\.react) private var react
     /// The mode Start begins while idle.
     @State private var startMode: Pomodoro.Phase = .focus
 
@@ -51,10 +52,14 @@ struct TimerTabView: View {
                     if service.state.phase == .idle {
                         PillButton(title: "Start", symbol: "play.fill", tint: Theme.action) {
                             startMode == .rest ? service.startBreak() : service.start()
+                            react(.timerStarted)
                         }
                     } else {
                         if service.state.isPaused {
-                            PillButton(title: "Resume", symbol: "play.fill", tint: Theme.action, action: service.resume)
+                            PillButton(title: "Resume", symbol: "play.fill", tint: Theme.action) {
+                                service.resume()
+                                react(.timerStarted)
+                            }
                         } else {
                             PillButton(title: "Pause", symbol: "pause.fill", tint: Theme.action, action: service.pause)
                         }

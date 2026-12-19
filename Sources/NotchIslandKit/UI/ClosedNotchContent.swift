@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The closed notch: a live activity in the wings, the eyes in a band below (with running CI
-/// builds and Claude sessions beside them), then the volume or brightness strip while it shows.
+/// The closed notch: a live activity in the wings, the eyes in a band below (with running and
+/// finished CI builds and Claude sessions beside them), or the volume or brightness strip while it shows.
 struct ClosedNotchContent: View {
     let model: NotchViewModel
     @ObservedObject private var activities: LiveActivityCenter
@@ -39,12 +39,14 @@ struct ClosedNotchContent: View {
             .transition(.opacity)
             .frame(height: model.notchSize.height)
 
-            if model.eyesEnabled {
-                IslandEyes(model: model, activity: activities.current)
-                    .overlay { RunningBand(builds: activities.runningBuilds, agents: agents) }
+            ZStack {
+                if model.eyesEnabled {
+                    IslandEyes(model: model, activity: activities.current)
+                        .overlay { RunningBand(builds: activities.runningBuilds, finished: activities.finished, agents: agents) }
+                        .opacity(model.hudVisible ? 0 : 1)
+                }
+                HUDBand(hud: hud, width: model.notchSize.width + 2 * wingWidth)
             }
-
-            HUDBand(hud: hud, width: model.notchSize.width + 2 * wingWidth)
         }
         .onAppear { model.closedWingWidth = wingWidth }
         .onChange(of: wingWidth) { _, width in model.closedWingWidth = width }

@@ -83,6 +83,10 @@ struct ActivityWings: View {
             Image(systemName: "checkmark.seal.fill")
                 .foregroundStyle(.green)
                 .symbolEffect(.bounce, value: activity)
+        case .agentsDone:
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+                .symbolEffect(.bounce, value: activity)
         case .ciRunning:
             CIRunningIcon()
         case .nowPlaying:
@@ -174,6 +178,10 @@ struct ActivityWings: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.green)
                 .truncationMode(.tail)
+        case .agentsDone(let count):
+            Text(count > 1 ? "\(count) done" : "Done")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.green)
         case .ciRunning(let count, let minutesLeft):
             CIRunningLabel(count: count, minutesLeft: minutesLeft)
         case .nowPlaying(let isPlaying):
