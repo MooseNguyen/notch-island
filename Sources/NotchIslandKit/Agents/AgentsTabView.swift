@@ -42,8 +42,12 @@ struct AgentsTabView: View {
     }
 
     private var openTitle: String {
+        let waiting = service.live.filter(\.isWaiting).count
         let running = service.live.filter(\.isRunning).count
-        return running > 0 ? "Open sessions · \(running) running" : "Open sessions"
+        var parts = ["Open sessions"]
+        if waiting > 0 { parts.append("\(waiting) waiting") }
+        if running > 0 { parts.append("\(running) running") }
+        return parts.joined(separator: " · ")
     }
 
     private var loading: some View {
@@ -84,17 +88,27 @@ private struct AgentRow: View {
     }
 
     private var spoken: String {
-        let state = showsState ? (session.isRunning ? ", running" : ", idle") : ""
-        return session.title + ", " + session.project + state
+        session.title + ", " + session.project + (showsState ? ", " + spokenState : "")
+    }
+
+    private var spokenState: String {
+        switch session.state {
+        case .idle: return "idle"
+        case .running: return "running"
+        case .waiting: return "needs you"
+        }
     }
 
     private var content: some View {
         HStack(spacing: 8) {
             if showsState {
                 Group {
-                    if session.isRunning {
+                    switch session.state {
+                    case .running:
                         AgentsRunningIcon()
-                    } else {
+                    case .waiting:
+                        AgentsWaiting.Icon()
+                    case .idle:
                         Circle()
                             .strokeBorder(Theme.secondaryText, lineWidth: 1.5)
                             .frame(width: 8, height: 8)
@@ -112,19 +126,32 @@ private struct AgentRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
-            if session.isRunning {
-                Text(session.since, style: .timer)
-                    .font(.system(size: 10, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 56, alignment: .trailing)
-            } else {
+            switch session.state {
+            case .running:
+                timer(.orange)
+            case .waiting:
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text("Needs you")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.yellow)
+                        .fixedSize()
+                    timer(.yellow)
+                }
+            case .idle:
                 RelativeTime(date: session.since)
                     .fixedSize()
             }
         }
         .frame(minHeight: 30)
         .contentShape(Rectangle())
+    }
+
+    private func timer(_ tint: Color) -> some View {
+        Text(session.since, style: .timer)
+            .font(.system(size: 10, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(tint)
+            .multilineTextAlignment(.trailing)
+            .frame(width: 56, alignment: .trailing)
     }
 }

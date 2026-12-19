@@ -107,8 +107,8 @@ struct SettingsView: View {
             }
 
             Section("Agents") {
-                Toggle("Show running agents beside the eyes", isOn: $settings.agentsBesideEyes)
-                Text("A turning star on the closed notch while a Claude Code session on this Mac is working.")
+                Toggle("Show agents beside the eyes", isOn: $settings.agentsBesideEyes)
+                Text("A turning star on the closed notch while a Claude Code session on this Mac is working, and a yellow mark while one needs your answer.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

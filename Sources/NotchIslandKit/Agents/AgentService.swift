@@ -5,11 +5,13 @@ import Combine
 /// FSEvents reports a changed session and the kernel reports one whose process ended. The
 /// stored chats, which are large, are read only while the Agents tab is open.
 final class AgentService: ObservableObject {
-    /// Open sessions, running ones first.
+    /// Open sessions: waiting ones first, then running ones.
     @Published private(set) var live: [AgentSession] = []
     @Published private(set) var recent: [AgentSession] = []
     /// How many sessions the closed notch shows as running; 0 with the setting off.
     @Published private(set) var runningCount = 0
+    /// How many sessions the closed notch shows as waiting for the user; 0 with the setting off.
+    @Published private(set) var waitingCount = 0
     @Published private(set) var hasLoaded = false
     @Published private(set) var isUnreadable = false
 
@@ -72,13 +74,13 @@ final class AgentService: ObservableObject {
             watcher = nil
             watch = AgentWatch()
             followExits(of: [])
-            updateRunningCount()
+            updateCounts()
             return
         }
         if watcher == nil {
             watcher = FolderWatcher(folder: sessionsFolder) { [weak self] in self?.refresh() }
         }
-        updateRunningCount()
+        updateCounts()
         refresh()
     }
 
@@ -108,9 +110,10 @@ final class AgentService: ObservableObject {
             if !hasLoaded { hasLoaded = true }
         }
         if isUnreadable != result.isUnreadable { isUnreadable = result.isUnreadable }
-        updateRunningCount()
+        updateCounts()
         if watcher != nil {
             announceDone(in: result.records)
+            announceWaiting(in: live)
             followExits(of: Set(result.records.map(\.pid)))
         }
         if changedInFlight {
@@ -125,9 +128,21 @@ final class AgentService: ObservableObject {
         activities.post(finished: FinishedWork(sessions: done), as: .agentsDone(count: done.count), duration: AgentWatch.doneSeconds)
     }
 
-    private func updateRunningCount() {
-        let count = settings.agentsBesideEyes ? live.filter(\.isRunning).count : 0
-        if runningCount != count { runningCount = count }
+    private func announceWaiting(in sessions: [AgentSession]) {
+        let waiting = watch.newlyWaiting(in: sessions)
+        guard settings.agentsBesideEyes, !waiting.isEmpty else { return }
+        activities.post(.agentsWaiting(count: waiting.count), duration: AgentWatch.waitingSeconds)
+    }
+
+    private func updateCounts() {
+        let shown = settings.agentsBesideEyes ? live : []
+        let running = shown.filter(\.isRunning).count
+        if runningCount != running { runningCount = running }
+        let waiting = shown.filter(\.isWaiting).count
+        guard waitingCount != waiting else { return }
+        waitingCount = waiting
+        // Answered already: "Needs you" would no longer be true.
+        if waiting == 0 { activities.clear(kindOf: .agentsWaiting(count: 0)) }
     }
 
     /// A session that crashes leaves its file saying "busy"; the kernel says when it ends.

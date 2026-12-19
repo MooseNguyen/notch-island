@@ -83,6 +83,10 @@ struct ActivityWings: View {
             Image(systemName: "checkmark.seal.fill")
                 .foregroundStyle(.green)
                 .symbolEffect(.bounce, value: activity)
+        case .agentsWaiting:
+            Image(systemName: AgentsWaiting.symbol)
+                .foregroundStyle(.yellow)
+                .symbolEffect(.bounce, value: activity)
         case .agentsDone:
             Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(.green)
@@ -178,6 +182,11 @@ struct ActivityWings: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.green)
                 .truncationMode(.tail)
+        case .agentsWaiting(let count):
+            Text(count > 1 ? "\(count) need you" : "Needs you")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.yellow)
+                .fixedSize()
         case .agentsDone(let count):
             Text(count > 1 ? "\(count) done" : "Done")
                 .font(.system(size: 10, weight: .semibold))
