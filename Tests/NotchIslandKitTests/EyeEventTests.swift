@@ -26,15 +26,15 @@ struct EyeEventTests {
     @Test func unpluggingAndFarMeetingsAreCalm() {
         #expect(closed(.power(charging: false, percent: 50)) == .neutral)
         #expect(closed(.meeting(title: "Standup", startsIn: 600)) == .neutral)
-        #expect(open(.meeting(title: "Standup", startsIn: 600)) == .happy)
+        #expect(open(.meeting(title: "Standup", startsIn: 600)) == .neutral)
     }
 
     @Test func ambientMoodsOnlyWhileClosed() {
         #expect(closed(.pomodoro(isFocus: true, remaining: 60, paused: true)) == .waiting)
         #expect(closed(.pomodoro(isFocus: true, remaining: 60)) == .neutral)
-        #expect(open(.pomodoro(isFocus: true, remaining: 60, paused: true)) == .happy)
+        #expect(open(.pomodoro(isFocus: true, remaining: 60, paused: true)) == .neutral)
         #expect(closed(.nowPlaying(isPlaying: true)) == .grooving)
-        #expect(open(.nowPlaying(isPlaying: true)) == .happy)
+        #expect(open(.nowPlaying(isPlaying: true)) == .neutral)
     }
 
     @Test func musicKeepsTheFaceAwake() {

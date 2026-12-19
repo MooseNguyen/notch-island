@@ -3,13 +3,13 @@
 A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" style dock.
 
 - **Closed:** a black pill around the notch. A volume or brightness change shows for a moment
-  in a strip under the face, as bars with a wave running through them. The wings show a live
+  in place of the face, as bars with a wave running through them and the level in percent. The wings show a live
   activity (copy/screenshot, files sent with AirDrop, download in progress or done,
   Pomodoro, low battery or fully charged, a new version out, microphone muted, camera or
   microphone in use by another app, charger plugged, meeting soon, GitHub Actions builds
   running, just failed or just passed, music playing with its cover). Downloads show a percentage for Safari and the size so far for other browsers.
   A small face that follows the pointer sits in a band under the notch and reacts to these
-  events: surprised on a capture, a wink when files are sent or a download finishes, a hop
+  events: a green smile on a copy, surprised by a screenshot, a wink when files are sent or a download finishes, a hop
   when focus ends, a squint when the break ends, droopy when a battery is low, green while
   charging, wide eyes a couple of minutes before a meeting, a nod while music plays, a
   sideways look while the timer is paused, a red head shake when a CI build fails and a hop
@@ -22,7 +22,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   a blue one (with Reduce Motion on, the edge only lights up).
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
-  centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs
+  centred tab bar, then the tab. The face smiles for a moment on opening, then answers what
+  you do: a glance toward the tab you pick, a wink on a save, a head shake on a delete or
+  stop, a bite when files land in the Tray, a sad look when something fails. Two-finger swipe left/right anywhere switches tabs
   (choose which tabs show, and their order, in Settings → Tabs):
   - Island (five small cards on top; a wide Dev card and two more below): battery and battery health with up to three connected
     Bluetooth devices and their batteries (left/right/case for earbuds), a mirror (your
@@ -64,21 +66,25 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     shows how it was read, Return adds it to your default calendar, and Undo is offered for
     a few seconds. Events last an hour unless a range is typed; a day without a time is all day.
   - Tools: colour picker, keep awake, microphone mute (also **⌃⌥M** anywhere; the notch
-    shows "Mic off" while muted and the app unmutes on quit what it muted), quick notes, a full-size JSON formatter, and your
+    shows "Mic off" while muted and the app unmutes on quit what it muted), quick notes, a full-size JSON editor
+    (format, minify, or compare two texts: lines that differ show in red with their line
+    numbers), and your
     shortcuts from the Shortcuts app: pin up to four as buttons (click to run) and run, pin or
     unpin any of them from the **All Shortcuts** menu.
-  - Dev: listening TCP ports (click to open `localhost:PORT`; Stop asks for a second click,
-    then sends SIGTERM to your own processes) and the git repositories in one or more
+  - Dev: on the right, dev servers (listening TCP ports: click to open `localhost:PORT`; Stop
+    asks for a second click, then sends SIGTERM to your own processes; ports of macOS and
+    installed apps are folded away) and running Docker containers. On the left, the commands
+    running in your terminals (folder, app and how long; click to show the app) and the git repositories in one or more
     folders (default `~/Dev`; add or remove folders in Settings): branch, changed files, commits to push/pull, last
-    commit, with Fetch, terminal (iTerm2, or Terminal if it isn't installed) and Finder buttons. A CI card lists the GitHub Actions runs
+    commit, with Fetch, terminal (iTerm2, or Terminal if it isn't installed) and Finder buttons. **CI & PRs** switches the left side to a card that lists the GitHub Actions runs
     of those repositories: every queued or running run, then each repository's latest result
     (click to open it on GitHub; failed or cancelled runs get a re-run button that asks for a
     second click, then re-runs the failed jobs). A running build shows how long it has run
     and a bar against the last pass of the same workflow (`2:10 / ~3:13`). The card's PRs
     section lists your open pull requests and those waiting for your review, in any
     repository on GitHub (checks, review state, Draft; click to open). It needs the
-    [GitHub CLI](https://cli.github.com) installed and signed in (`gh auth login`). Ports and
-    repositories only refresh while the tab is open. The Island's Dev card also shows the
+    [GitHub CLI](https://cli.github.com) installed and signed in (`gh auth login`). Everything in
+    the tab only refreshes while the tab is open. The Island's Dev card also shows the
     latest CI run.
   - CI in the background ("Watch CI in the background" in Settings, on by default): the
     closed notch shows how many builds are running (with the face turned off, about how many
@@ -227,8 +233,8 @@ Tests/NotchIslandKitTests/            pure-logic tests
   clickable; pointer tracking runs through global event monitors.
 - **Cheap when idle.** Brightness is polled every 0.3 s (one private call); downloads use a
   file-system event source and only poll while a partial file exists; CPU, memory and network
-  sampling runs only while the Island tab is visible; the eyes redraw only when where they look changes
-  (snapped to quarter points) and once per blink. Looping motions (the sleeping face, the
+  sampling runs only while the Island tab is visible; the eyes follow the pointer
+  (in quarter-point steps) and blink with Core Animation, without redrawing the face. Looping motions (the sleeping face, the
   nod to music, the Now Playing bars, the volume/brightness wave, the icon of a running build) run in Core Animation at 15–60 frames a second, so they
   cost the app nothing per frame; a SwiftUI `repeatForever` animation re-laid out the whole
   notch on every frame (about 7 % CPU, and much more in WindowServer, while the face slept).
@@ -271,10 +277,15 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - ⌃⌥V only changes the clipboard; it can't paste for you, which would need Accessibility
   access. If another app already uses ⌃⌥V, Settings says so.
 - Outlook/ICS calendars are not supported.
-- The Dev tab runs `lsof` and `git` directly (no shell). git runs with
+- The Dev tab runs `lsof`, `ps`, `docker ps` and `git` directly (no shell). git runs with
   `core.fsmonitor=false` so a repository's config can't make a status check run a program,
   and with `GIT_TERMINAL_PROMPT=0` so it never waits for a password. Fetch still uses the
   repository's own remote, SSH and credential settings, like running `git fetch` yourself.
+- Terminal commands come from `ps`. A command line can hold a token typed as an argument: it
+  is shown as it is in the terminal, never stored or logged. Whether a command passed or
+  failed isn't shown, because macOS doesn't tell one app how another's process ended.
+- Containers need the `docker` command (looked up where Docker Desktop, Homebrew, OrbStack and
+  Rancher Desktop put it).
 - Only repositories directly inside the Dev folders are listed: the 8 most recently changed
   across all of them, so adding folders doesn't add `git` or `gh` calls. Two repositories
   with the same name show their parent folder ("api · Work").
@@ -300,6 +311,8 @@ Tests/NotchIslandKitTests/            pure-logic tests
   /Applications), turn it on again.
 - The JSON formatter sorts object keys and goes through `JSONSerialization`, so numbers
   beyond `Double` precision (very long IDs) lose digits.
+- JSON Compare works on the formatted text, so its line numbers are those of **Pretty**, not of
+  the original file, and key order is ignored. Up to 5 MB and 10,000 differing lines a side.
 - Thermal state is a level (Normal/Fair/Serious/Critical), not a temperature: degrees need
   private SMC access.
 - Clipboard search never matches entries masked as sensitive.

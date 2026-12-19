@@ -4,22 +4,27 @@ import SwiftUI
 
 /// Geometry and timing of the level bars.
 enum LevelWave {
-    /// Two bars per key step, enough to fill the notch's width.
-    static let count = LevelStep.count * 2
-    static let height: CGFloat = 14
+    /// One bar per key step.
+    static let count = LevelStep.count
+    static let height: CGFloat = 18
 
     /// Bars spread over the whole width, the first and last touching its ends.
     static func barFrame(_ index: Int, width: CGFloat) -> (center: CGFloat, width: CGFloat) {
-        let barWidth = min(max(width / CGFloat(count) * 0.55, 1), 4)
+        let barWidth = min(max(width / CGFloat(count) * 0.45, 1), 4)
         let pitch = (width - barWidth) / CGFloat(count - 1)
         return (barWidth / 2 + CGFloat(index) * pitch, barWidth)
     }
 
-    /// A crest stretches a bar by this much, then it falls back.
-    static let crest: CGFloat = 1.6
+    /// A crest stretches a bar by this much, then it falls back; tall bars by less, to fit the strip.
+    static let maxCrest: CGFloat = 1.5
+
+    static func crest(restHeight: CGFloat) -> CGFloat {
+        min(maxCrest, height / restHeight)
+    }
+
     static let period: CFTimeInterval = 0.45
     /// Each bar follows the one before it, which makes the crest travel to the right.
-    static let delayPerBar: CFTimeInterval = 0.018
+    static let delayPerBar: CFTimeInterval = 0.036
     /// The bars settle this long after the last change.
     static let settleDelay: TimeInterval = 0.7
     /// More frames would only keep the window server busy.
@@ -30,11 +35,18 @@ enum LevelWave {
         CGFloat(min(max(level * Float(count) - Float(index), 0), 1))
     }
 
-    /// Height at rest: lit bars form a gentle wave, the others stay low.
-    static func restHeight(bar index: Int, fill: CGFloat) -> CGFloat {
-        let low: CGFloat = 3
-        let lit = 6.5 + 1.8 * CGFloat(sin(Double(index) * 0.6))
-        return low + (lit - low) * fill
+    /// The last bar with any light in it; nil at zero.
+    static func head(level: Float) -> Int? {
+        (0..<count).last { fill(bar: $0, level: level) > 0 }
+    }
+
+    /// Height at rest: lit bars swell gently toward the right, the last of them stands out,
+    /// and the unlit ones behind it are all alike.
+    static func restHeight(bar index: Int, level: Float) -> CGFloat {
+        guard let head = head(level: level), index <= head else { return 9 }
+        if index == head { return 15 }
+        let progress = CGFloat(index) / CGFloat(count - 1)
+        return 4.5 + 5.5 * progress + 1.2 * CGFloat(sin(Double(index) * 0.9))
     }
 }
 
@@ -95,13 +107,15 @@ final class LevelWaveView: NSView {
 
     override func layout() {
         super.layout()
+        let head = LevelWave.head(level: level)
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.15)
         for (index, bar) in bars.enumerated() {
             let fill = LevelWave.fill(bar: index, level: level)
             let frame = LevelWave.barFrame(index, width: bounds.width)
-            bar.bounds = CGRect(x: 0, y: 0, width: frame.width, height: LevelWave.restHeight(bar: index, fill: fill))
-            bar.backgroundColor = tint.withAlphaComponent(0.22 + 0.78 * fill).cgColor
+            bar.bounds = CGRect(x: 0, y: 0, width: frame.width, height: LevelWave.restHeight(bar: index, level: level))
+            // The last lit bar marks the level, so it never looks unlit.
+            bar.backgroundColor = tint.withAlphaComponent(0.22 + 0.78 * (index == head ? max(fill, 0.7) : fill)).cgColor
             CATransaction.setDisableActions(true)
             bar.cornerRadius = frame.width / 2
             bar.position = CGPoint(x: frame.center, y: bounds.midY)
@@ -117,7 +131,7 @@ final class LevelWaveView: NSView {
         for (index, bar) in bars.enumerated() where bar.animation(forKey: Self.key) == nil {
             let animation = CABasicAnimation(keyPath: "transform.scale.y")
             animation.fromValue = 1
-            animation.toValue = LevelWave.crest
+            animation.toValue = LevelWave.crest(restHeight: LevelWave.restHeight(bar: index, level: level))
             animation.duration = LevelWave.period / 2
             animation.autoreverses = true
             animation.repeatCount = .infinity

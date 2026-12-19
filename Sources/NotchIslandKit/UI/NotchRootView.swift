@@ -22,10 +22,20 @@ struct NotchRootView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
+            // Behind the black shape, so the light only shines outward and never on the face.
+            CaptureLight(
+                activities: environment.activities,
+                rim: NotchShape(earRadius: ear, bottomRadius: bottomRadius, closed: false)
+            )
+
             NotchShape(earRadius: ear, bottomRadius: bottomRadius)
                 .fill(Color.black)
                 .shadow(color: .black.opacity(model.isOpen ? 0.45 : 0), radius: 12, y: 4)
 
+            // Over the open dashboard it would be a glare.
+            if !model.isOpen {
+                CaptureFlash(activities: environment.activities, shape: NotchShape(earRadius: ear, bottomRadius: bottomRadius))
+            }
 
             if model.isOpen {
                 OpenNotchContent(model: model, environment: environment, onSettings: onSettings)
@@ -36,13 +46,6 @@ struct NotchRootView: View {
                     .padding(.horizontal, ear)
                     .transition(.opacity)
             }
-
-            CaptureLight(
-                activities: environment.activities,
-                rim: NotchShape(earRadius: ear, bottomRadius: bottomRadius, closed: false),
-                // Over the open dashboard it would be a glare.
-                allowsFlash: !model.isOpen
-            )
         }
         .frame(width: model.shapeSize(earRadius: ear).width, height: model.shapeSize(earRadius: ear).height)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

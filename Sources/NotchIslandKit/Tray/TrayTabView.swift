@@ -7,6 +7,7 @@ struct TrayTabView: View {
     @ObservedObject var store: TrayStore
     let airDrop: AirDropSender
     let clipboard: ClipboardService
+    @Environment(\.react) private var react
 
     var body: some View {
         HStack(spacing: 10) {
@@ -25,7 +26,10 @@ struct TrayTabView: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 112), spacing: 8)], spacing: 8) {
                         ForEach(store.items) { item in
-                            TrayCard(item: item, clipboard: clipboard, onAirDrop: { airDrop.send([item.url]) }) { store.remove(item) }
+                            TrayCard(item: item, clipboard: clipboard, onAirDrop: { airDrop.send([item.url]) }) {
+                                store.remove(item)
+                                react(.removed)
+                            }
                         }
                     }
                 }
@@ -35,7 +39,10 @@ struct TrayTabView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.secondaryText)
                     Spacer()
-                    Button("Clear All", action: store.clear)
+                    Button("Clear All") {
+                        store.clear()
+                        react(.removed)
+                    }
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .bold))
                         .help("Remove every file from the tray (the files themselves stay put)")

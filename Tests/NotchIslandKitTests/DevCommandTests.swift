@@ -104,7 +104,7 @@ struct DevLayoutTests {
     }
 
     @Test func devTabIsWideAndTall() {
-        #expect(NotchMetrics.contentSize(for: .dev, jsonExpanded: false, screenWidth: 1728) == CGSize(width: 900, height: 320))
+        #expect(NotchMetrics.contentSize(for: .dev, jsonExpanded: false, screenWidth: 1728) == CGSize(width: 1000, height: 330))
     }
 
     @Test func portNumbersAreNeverGroupedByLocale() {

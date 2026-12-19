@@ -90,6 +90,7 @@ private struct SnippetFolderList: View {
     @State private var naming: Naming?
     @State private var name = ""
     @State private var nameRejected = false
+    @Environment(\.react) private var react
     @FocusState private var nameFocused: Bool
 
     private enum Naming: Equatable {
@@ -134,6 +135,7 @@ private struct SnippetFolderList: View {
             onDelete: id.map { id in
                 {
                     store.update { $0.removeFolder(id) }
+                    react(.removed)
                     if state.folderID == id { state.folderID = nil }
                 }
             }
@@ -178,6 +180,7 @@ private struct SnippetFolderList: View {
         case .new:
             guard let folder = store.update({ $0.addFolder(named: name) }) else { return nameRejected = true }
             state.folderID = folder.id
+            react(.saved)
         case .renaming(let id):
             guard store.update({ $0.renameFolder(id, to: name) }) else { return nameRejected = true }
         case nil:
@@ -257,6 +260,7 @@ private struct SnippetCard: View {
     let onEdit: () -> Void
     @State private var hovering = false
     @State private var confirmation = StopConfirmation()
+    @Environment(\.react) private var react
     @State private var now = Date()
 
     private var armed: Bool { confirmation.isArmed(snippet.id.uuidString, now: now) }
@@ -328,6 +332,7 @@ private struct SnippetCard: View {
         now = Date()
         if confirmation.tap(snippet.id.uuidString, now: now) {
             store.update { $0.remove(snippet.id) }
+            react(.removed)
             return
         }
         // Redraw once the confirmation runs out, so the button goes back to the trash.
@@ -340,6 +345,7 @@ private struct SnippetCard: View {
 private struct SnippetEditor: View {
     @ObservedObject var store: SnippetStore
     @ObservedObject var state: ClipboardTabState
+    @Environment(\.react) private var react
     @FocusState private var titleFocused: Bool
 
     private var draft: Binding<Snippet> {
@@ -406,5 +412,6 @@ private struct SnippetEditor: View {
         // Show the folder it went to, unless everything is already listed.
         if state.folderID != nil { state.folderID = draft.folderID }
         state.draft = nil
+        react(.saved)
     }
 }

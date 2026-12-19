@@ -22,12 +22,14 @@ struct OpenNotchContent: View {
         VStack(spacing: 0) {
             header
                 .frame(height: model.notchSize.height)
-            if settings.eyesEnabled {
-                ActivityEyes(model: model, activities: environment.activities)
-            } else {
-                Color.clear.frame(height: NotchMetrics.eyeBandHeight)
+            ZStack {
+                if settings.eyesEnabled {
+                    ActivityEyes(model: model, activities: environment.activities)
+                        .opacity(model.hudVisible ? 0 : 1)
+                }
+                HUDBand(hud: environment.hud, width: model.notchSize.width)
             }
-            HUDBand(hud: environment.hud, width: model.notchSize.width)
+            .frame(height: NotchMetrics.eyeBandHeight)
             Spacer().frame(height: NotchMetrics.eyeSpacing)
             tabBar
                 .frame(height: NotchMetrics.tabBarHeight)
@@ -37,6 +39,12 @@ struct OpenNotchContent: View {
                 .clipped()
         }
         .foregroundStyle(.white)
+        .environment(\.react, model.react)
+        .onChange(of: model.selectedTab) { old, new in
+            let tabs = settings.enabledTabs
+            guard let from = tabs.firstIndex(of: old), let to = tabs.firstIndex(of: new) else { return }
+            model.react(.looking(to < from ? -1 : 1))
+        }
         .background {
             GeometryReader { proxy in
                 Color.clear
@@ -76,6 +84,7 @@ struct OpenNotchContent: View {
             case .tray:
                 environment.tray.add(urls)
                 model.select(.tray)
+                model.react(.ate)
             case .airDrop:
                 environment.airDrop.send(urls)
             }
@@ -88,6 +97,7 @@ struct OpenNotchContent: View {
             HStack(spacing: 10) {
                 Button {
                     model.isLocked.toggle()
+                    model.react(.lockToggled)
                 } label: {
                     Image(systemName: model.isLocked ? "lock.fill" : "lock.open")
                         .font(.system(size: 12, weight: .semibold))

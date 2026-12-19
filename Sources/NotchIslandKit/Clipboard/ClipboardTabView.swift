@@ -6,6 +6,7 @@ struct ClipboardTabView: View {
     @ObservedObject var state: ClipboardTabState
     @State private var query = ""
     @State private var copiedID: UUID?
+    @Environment(\.react) private var react
 
     private var visibleItems: [ClipboardItem] {
         ClipboardHistory.filter(service.items, query: query)
@@ -104,7 +105,10 @@ struct ClipboardTabView: View {
 
         Spacer()
 
-        Button("Clear History", action: service.clearHistory)
+        Button("Clear History") {
+            service.clearHistory()
+            react(.removed)
+        }
             .buttonStyle(.plain)
             .font(.system(size: 12, weight: .bold))
             .disabled(service.items.allSatisfy(\.pinned))
@@ -123,6 +127,7 @@ private struct ClipboardCard: View {
     @State private var hovering = false
     @State private var grab: TextGrabStatus?
     @State private var savedAsSnippet = false
+    @Environment(\.react) private var react
 
     var body: some View {
         Button {
@@ -158,7 +163,7 @@ private struct ClipboardCard: View {
                             .help("Copy the text in this image")
                     }
                     if hovering {
-                        IconButton(symbol: "xmark", label: "Remove") { service.remove(item) }
+                        IconButton(symbol: "xmark", label: "Remove", action: remove)
                     }
                     IconButton(symbol: item.pinned ? "pin.fill" : "pin", label: item.pinned ? "Unpin" : "Pin") {
                         service.togglePin(item)
@@ -177,6 +182,11 @@ private struct ClipboardCard: View {
     }
 
     private var isImage: Bool { service.imageFile(for: item) != nil }
+
+    private func remove() {
+        service.remove(item)
+        react(.removed)
+    }
 
     private func copyText() {
         guard let file = service.imageFile(for: item), grab != .reading else { return }
@@ -218,11 +228,12 @@ private struct ClipboardCard: View {
             Menu("Save as Snippet") {
                 SnippetFolderButtons(folders: snippets.library.folders) { folderID in
                     savedAsSnippet = snippets.update { $0.add(text: text, to: folderID) }
+                    if savedAsSnippet { react(.saved) }
                 }
             }
         }
         Button(item.pinned ? "Unpin" : "Pin") { service.togglePin(item) }
-        Button("Remove", role: .destructive) { service.remove(item) }
+        Button("Remove", role: .destructive, action: remove)
     }
 }
 

@@ -22,10 +22,12 @@ struct EyeGaze: Equatable {
     var left: CGSize
     var right: CGSize
 
-    static let eyeSize = CGSize(width: 4, height: 5)
-    static let gap: CGFloat = 9
-    static let travel: CGFloat = 2.5
+    static let eyeSize = CGSize(width: 4, height: 6)
+    static let gap: CGFloat = 13
+    static let travel: CGFloat = 2
     static let step: CGFloat = 0.25
+    /// The eyes sit this far above the middle of their band, which leaves room for the mouth.
+    static let lift: CGFloat = 2.5
     static let ahead = EyeGaze(left: .zero, right: .zero)
 
     init(left: CGSize, right: CGSize) {
@@ -38,7 +40,7 @@ struct EyeGaze: Equatable {
         func look(side: CGFloat) -> CGSize {
             let eye = CGPoint(
                 x: screen.midX + side * (Self.eyeSize.width + Self.gap) / 2,
-                y: screen.maxY - notchHeight - NotchMetrics.eyeBandHeight / 2
+                y: screen.maxY - notchHeight - NotchMetrics.eyeBandHeight / 2 + Self.lift
             )
             let vector = EyeMath.pupilOffset(eye: eye, pointer: pointer, maxRadius: Self.travel)
             return CGSize(width: Self.snap(vector.dx), height: Self.snap(-vector.dy))

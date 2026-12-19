@@ -7,6 +7,8 @@ struct ListeningPort: Equatable, Identifiable {
     let port: Int
     /// Owned by the current user, so it may be stopped.
     let isOwn: Bool
+    /// Part of macOS or an installed app, not something you are developing.
+    var isFromApp = false
 
     var id: String { "\(pid):\(port)" }
 
@@ -162,6 +164,14 @@ struct StopConfirmation {
         }
         armed = (id, now)
         return false
+    }
+}
+
+enum InstalledPrograms {
+    /// Whether the program at `path` came with macOS or an app, judged by where it lives.
+    /// `~/Library` is where apps keep helpers they download, such as Claude's.
+    static func contains(_ path: String, home: String) -> Bool {
+        ["/System/", "/usr/libexec/", "/usr/sbin/", "/Applications/", home + "/Applications/", home + "/Library/"].contains { path.hasPrefix($0) }
     }
 }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The strip under the face that shows a volume or brightness change for a moment.
+/// The strip that takes the face's place to show a volume or brightness change for a moment.
 struct HUDBand: View {
     @ObservedObject var hud: HUDService
     let width: CGFloat
@@ -9,15 +9,14 @@ struct HUDBand: View {
         if let kind = hud.visible {
             LevelStrip(kind: kind, pulse: hud.pulse)
                 // Clear of the notch's rounded bottom corners.
-                .padding(.horizontal, 14)
-                .padding(.top, NotchMetrics.hudBandGap)
-                .frame(width: width, height: NotchMetrics.hudBandHeight, alignment: .top)
+                .padding(.horizontal, 12)
+                .frame(width: width, height: NotchMetrics.eyeBandHeight)
                 .transition(.opacity)
         }
     }
 }
 
-/// The icon and the level bars.
+/// The icon, the level bars and the level in percent.
 struct LevelStrip: View {
     let kind: HUDKind
     let pulse: Int
@@ -46,6 +45,8 @@ struct LevelStrip: View {
         }
     }
 
+    private var percent: Int { Int((kind.level * 100).rounded()) }
+
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
@@ -56,8 +57,14 @@ struct LevelStrip: View {
                 .frame(width: 18)
             LevelWaveBars(level: kind.level, tint: tint, pulse: pulse)
                 .frame(height: LevelWave.height)
+            Text(verbatim: String(percent))
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color(nsColor: tint))
+                // Room for "100", so the bars keep their width.
+                .frame(width: 26, alignment: .trailing)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) \(Int((kind.level * 100).rounded())) percent")
+        .accessibilityLabel("\(label) \(percent) percent")
     }
 }

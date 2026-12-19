@@ -3,14 +3,14 @@ import Testing
 @testable import NotchIslandKit
 
 struct LevelWaveTests {
-    @Test func twoBarsPerKeyStep() {
+    @Test func oneBarPerKeyStep() {
         let lit = (0..<LevelWave.count).filter { LevelWave.fill(bar: $0, level: 0.5) == 1 }
-        #expect(lit == Array(0..<16))
-        #expect(LevelWave.fill(bar: 16, level: 0.5) == 0)
+        #expect(lit == Array(0..<8))
+        #expect(LevelWave.fill(bar: 8, level: 0.5) == 0)
     }
 
     @Test func aFineStepLightsPartOfABar() {
-        #expect(LevelWave.fill(bar: 16, level: 0.515625) == 0.5)
+        #expect(LevelWave.fill(bar: 8, level: 0.53125) == 0.5)
     }
 
     @Test func emptyAndFull() {
@@ -20,11 +20,18 @@ struct LevelWaveTests {
 
     @Test func crestsFitTheStrip() {
         for index in 0..<LevelWave.count {
-            let rest = LevelWave.restHeight(bar: index, fill: 1)
-            #expect(rest > LevelWave.restHeight(bar: index, fill: 0))
-            #expect(rest * LevelWave.crest <= LevelWave.height)
+            let rest = LevelWave.restHeight(bar: index, level: 1)
+            #expect(rest * LevelWave.crest(restHeight: rest) <= LevelWave.height)
         }
-        #expect(LevelWave.height + NotchMetrics.hudBandGap <= NotchMetrics.hudBandHeight)
+        #expect(LevelWave.height <= NotchMetrics.eyeBandHeight)
+    }
+
+    @Test func theLastLitBarStandsOut() {
+        #expect(LevelWave.head(level: 0) == nil)
+        #expect(LevelWave.head(level: 0.5) == 7)
+        #expect(LevelWave.head(level: 1) == 15)
+        let heights = (0..<LevelWave.count).map { LevelWave.restHeight(bar: $0, level: 0.5) }
+        #expect(heights.max() == heights[7])
     }
 
     @Test func barsFillTheWidthWithoutTouching() {

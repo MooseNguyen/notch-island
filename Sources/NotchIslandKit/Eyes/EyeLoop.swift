@@ -27,9 +27,9 @@ struct EyeSwing: Equatable {
 }
 
 /// The face's looping motions: a slow rise and fall asleep, a hop when celebrating, a nod to
-/// music, a quick head shake when a build fails.
+/// music, a quick head shake when a build fails, a slower one when something is removed.
 enum EyeLoop: Equatable {
-    case breathe, hop, nod, shake
+    case breathe, hop, nod, shake, refuse
 
     init?(mood: FaceMood) {
         switch mood {
@@ -37,6 +37,8 @@ enum EyeLoop: Equatable {
         case .celebrating: self = .hop
         case .grooving: self = .nod
         case .upset: self = .shake
+        case .refusing: self = .refuse
+        case .eating: self = .hop
         default: return nil
         }
     }
@@ -47,6 +49,7 @@ enum EyeLoop: Equatable {
         case .hop: return EyeSwing(from: EyePose(dy: 0, degrees: 0), to: EyePose(dy: -2.5, degrees: 0))
         case .nod: return EyeSwing(from: EyePose(dy: 0, degrees: -6), to: EyePose(dy: 0, degrees: 6))
         case .shake: return EyeSwing(from: EyePose(dy: 0, degrees: -4, dx: -2), to: EyePose(dy: 0, degrees: 4, dx: 2))
+        case .refuse: return EyeSwing(from: EyePose(dy: 0, degrees: 0, dx: -3), to: EyePose(dy: 0, degrees: 0, dx: 3))
         }
     }
 
@@ -57,6 +60,7 @@ enum EyeLoop: Equatable {
         case .hop: return 0.22
         case .nod: return 0.42
         case .shake: return 0.09
+        case .refuse: return 0.16
         }
     }
 
@@ -65,7 +69,7 @@ enum EyeLoop: Equatable {
         switch self {
         case .breathe: return 15
         case .nod: return 30
-        case .hop, .shake: return 60
+        case .hop, .shake, .refuse: return 60
         }
     }
 
