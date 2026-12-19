@@ -1,0 +1,127 @@
+import AppKit
+import Combine
+
+/// Claude Code sessions on this Mac, read from the files Claude keeps. Nothing is polled:
+/// FSEvents reports a changed session and the kernel reports one whose process ended. The
+/// stored chats, which are large, are read only while the Agents tab is open.
+final class AgentService: ObservableObject {
+    /// Open sessions, running ones first.
+    @Published private(set) var live: [AgentSession] = []
+    @Published private(set) var recent: [AgentSession] = []
+    /// How many sessions the closed notch shows as running; 0 with the setting off.
+    @Published private(set) var runningCount = 0
+    @Published private(set) var hasLoaded = false
+    @Published private(set) var isUnreadable = false
+
+    private let settings: AppSettings
+    private let sessionsFolder: URL
+    private let reader: LiveSessionReader
+    /// Touched only on `queue`.
+    private let chats: StoredChatReader
+    private let queue = DispatchQueue(label: "dev.notchisland.agents", qos: .utility)
+    private var viewers = ViewerCount()
+    private var watcher: FolderWatcher?
+    private var exits: [Int32: DispatchSourceProcess] = [:]
+    private var inFlight = false
+    private var changedInFlight = false
+    private var settingObserver: AnyCancellable?
+
+    init(settings: AppSettings, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        self.settings = settings
+        sessionsFolder = home.appendingPathComponent(".claude/sessions", isDirectory: true)
+        reader = LiveSessionReader(folder: sessionsFolder)
+        chats = StoredChatReader(folder: home.appendingPathComponent("Library/Application Support/Claude/claude-code-sessions", isDirectory: true))
+    }
+
+    deinit {
+        exits.values.forEach { $0.cancel() }
+    }
+
+    func start() {
+        settingObserver = settings.$agentsBesideEyes.dropFirst().sink { [weak self] _ in
+            // The setting changes after this runs.
+            DispatchQueue.main.async { self?.updateWatching() }
+        }
+        updateWatching()
+    }
+
+    /// Call when the Agents tab appears or disappears.
+    func setVisible(_ visible: Bool) {
+        guard viewers.set(visible) != .unchanged else { return }
+        updateWatching()
+    }
+
+    func open(_ session: AgentSession) {
+        guard let link = session.link else { return }
+        NSWorkspace.shared.open(link)
+    }
+
+    // MARK: - Watching
+
+    private func updateWatching() {
+        guard settings.agentsBesideEyes || viewers.isActive else {
+            watcher = nil
+            followExits(of: [])
+            updateRunningCount()
+            return
+        }
+        if watcher == nil {
+            watcher = FolderWatcher(folder: sessionsFolder) { [weak self] in self?.refresh() }
+        }
+        updateRunningCount()
+        refresh()
+    }
+
+    private func refresh() {
+        // A change during a look starts one more after it, however many there were.
+        guard !inFlight else {
+            changedInFlight = true
+            return
+        }
+        inFlight = true
+        let readsChats = viewers.isActive
+        queue.async { [weak self] in
+            guard let self else { return }
+            let result = self.reader.read()
+            let live = AgentLists.live(result.records)
+            let recent = readsChats ? AgentLists.recent(self.chats.read(), live: live) : nil
+            DispatchQueue.main.async { self.apply(result, live: live, recent: recent) }
+        }
+    }
+
+    /// Only what changed is published, so an unchanged look redraws nothing.
+    private func apply(_ result: LiveSessionReader.Result, live: [AgentSession], recent: [AgentSession]?) {
+        inFlight = false
+        if self.live != live { self.live = live }
+        if let recent {
+            if self.recent != recent { self.recent = recent }
+            if !hasLoaded { hasLoaded = true }
+        }
+        if isUnreadable != result.isUnreadable { isUnreadable = result.isUnreadable }
+        updateRunningCount()
+        if watcher != nil { followExits(of: Set(result.records.map(\.pid))) }
+        if changedInFlight {
+            changedInFlight = false
+            if watcher != nil { refresh() }
+        }
+    }
+
+    private func updateRunningCount() {
+        let count = settings.agentsBesideEyes ? live.filter(\.isRunning).count : 0
+        if runningCount != count { runningCount = count }
+    }
+
+    /// A session that crashes leaves its file saying "busy"; the kernel says when it ends.
+    private func followExits(of pids: Set<Int32>) {
+        for (pid, source) in exits where !pids.contains(pid) {
+            source.cancel()
+            exits[pid] = nil
+        }
+        for pid in pids where exits[pid] == nil {
+            let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+            source.setEventHandler { [weak self] in self?.refresh() }
+            source.resume()
+            exits[pid] = source
+        }
+    }
+}

@@ -94,7 +94,7 @@ struct PlaybackPositionTests {
 
 struct MusicTabTests {
     @Test func musicTabSitsAfterTheTray() {
-        #expect(DockTab.allCases == [.island, .clipboard, .tray, .music, .dev, .timer, .calendar, .tools])
+        #expect(DockTab.allCases == [.island, .clipboard, .tray, .music, .dev, .agents, .timer, .calendar, .tools])
         #expect(DockTab.music.title == "Music")
     }
 

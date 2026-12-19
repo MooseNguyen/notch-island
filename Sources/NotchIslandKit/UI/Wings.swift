@@ -14,6 +14,8 @@ enum ActivityArtwork {
 /// Left and right wing content for a live activity.
 struct ActivityWings: View {
     let activity: LiveActivity
+    /// Changes with every copy or screenshot, so each one animates.
+    let captureID: Int?
     let notchWidth: CGFloat
     let wingWidth: CGFloat
     /// Cover art for Now Playing, or the sent file for AirDrop (see `ActivityArtwork`).
@@ -62,8 +64,9 @@ struct ActivityWings: View {
         switch activity {
         case .capture(let kind):
             Image(systemName: Self.captureSymbol(kind))
-                .foregroundStyle(.cyan)
-                .symbolEffect(.bounce, value: activity)
+                .foregroundStyle(kind.tint)
+                .modifier(PopIn())
+                .id(captureID)
         case .timerAlert(let transition):
             Image(systemName: transition == .focusEnded ? "cup.and.saucer.fill" : "brain.head.profile")
                 .foregroundStyle(transition == .focusEnded ? .green : .red)
@@ -149,7 +152,7 @@ struct ActivityWings: View {
     @ViewBuilder private var trailing: some View {
         switch activity {
         case .capture(let kind):
-            Text(Self.captureMessage(kind)).foregroundStyle(.cyan)
+            Text(Self.captureMessage(kind)).foregroundStyle(kind.tint)
         case .timerAlert(let transition):
             Text(transition.message)
                 .font(.system(size: 10, weight: .semibold))

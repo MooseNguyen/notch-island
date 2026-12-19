@@ -120,6 +120,10 @@ func currentUserID() -> UInt32 {
     getuid()
 }
 
+func ownProcessID() -> Int32 {
+    getpid()
+}
+
 func environmentValue(_ key: String, in command: Command) -> String? {
     command.environment?[key]
 }

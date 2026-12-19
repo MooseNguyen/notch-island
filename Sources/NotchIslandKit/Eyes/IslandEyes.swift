@@ -34,8 +34,9 @@ struct IslandEyes: View {
     private static let gap = EyeGaze.gap
     private static let spring = Animation.spring(response: 0.3, dampingFraction: 0.6)
 
-    /// Each mood has its own colour; the change animates with the expression.
+    /// Each mood has its own colour, and a capture that of its kind; the change animates with the expression.
     private var tint: Color {
+        if case .capture(let kind) = activity { return kind.tint }
         switch mood {
         case .neutral: return .white
         case .happy, .grooving: return Color(red: 1.0, green: 0.55, blue: 0.75)
