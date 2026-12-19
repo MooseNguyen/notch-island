@@ -81,6 +81,8 @@ every 2 s for the first minute, then every 30 s. Opening Settings starts the fas
   raising the alert level would not warn about a headset whose battery hasn't moved. They move
   from observing the published value to an explicit callback.
 - One pointer monitor serves all displays instead of one per display.
+- The Settings window is released when it closes instead of being kept. With Settings open and a
+  second display connected the footprint was 67 MB, steady, against 41 MB without them.
 
 **Clipboard images.** Measured in the real app with 12 copied screenshots and the tab open. If the
 footprint grows by more than 20 MB and stays there after closing, cards get thumbnails at card
