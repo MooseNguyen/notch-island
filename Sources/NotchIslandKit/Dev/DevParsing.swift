@@ -61,8 +61,23 @@ struct RepoStatus: Equatable {
     /// Commits not pushed / not pulled yet.
     let ahead: Int
     let behind: Int
-    /// Changed, staged and untracked files.
+    /// Changed, staged and untracked files, those in conflict included.
     let changedFiles: Int
+    /// Files an unfinished merge, rebase or the like left in conflict.
+    var conflictedFiles = 0
+
+    /// What the colour of the branch's name says, the most pressing first.
+    enum BranchState: Equatable {
+        case conflicted, behind, upToDate
+    }
+
+    /// Both sides have commits the other lacks, so a pull can't just move forward.
+    var hasDiverged: Bool { ahead > 0 && behind > 0 }
+
+    var branchState: BranchState {
+        if conflictedFiles > 0 { return .conflicted }
+        return behind > 0 ? .behind : .upToDate
+    }
 }
 
 struct LastCommit: Equatable {
@@ -76,7 +91,7 @@ enum GitStatusParser {
         var branch: String?
         var sawBranch = false
         var hasUpstream = false
-        var ahead = 0, behind = 0, changed = 0
+        var ahead = 0, behind = 0, changed = 0, conflicted = 0
         for line in output.split(separator: "\n") {
             if line.hasPrefix("# branch.head ") {
                 sawBranch = true
@@ -92,10 +107,11 @@ enum GitStatusParser {
                 }
             } else if let kind = line.first, "12u?".contains(kind) {
                 changed += 1
+                if kind == "u" { conflicted += 1 }
             }
         }
         guard sawBranch else { return nil }
-        return RepoStatus(branch: branch, hasUpstream: hasUpstream, ahead: ahead, behind: behind, changedFiles: changed)
+        return RepoStatus(branch: branch, hasUpstream: hasUpstream, ahead: ahead, behind: behind, changedFiles: changed, conflictedFiles: conflicted)
     }
 
     static func parseLastCommit(_ output: String) -> LastCommit? {

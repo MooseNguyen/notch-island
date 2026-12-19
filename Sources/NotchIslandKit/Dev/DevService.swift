@@ -24,8 +24,8 @@ final class DevService: ObservableObject {
     @Published private(set) var containers = ContainersPhase.loading
     @Published private(set) var repos: [RepoSnapshot] = []
     @Published private(set) var folderExists = true
-    @Published private(set) var fetching: Set<URL> = []
-    @Published private(set) var fetchFailed: Set<URL> = []
+    @Published private(set) var pulling: Set<URL> = []
+    @Published private(set) var pullFailed: Set<URL> = []
     /// Rows whose stop request was refused or failed.
     @Published private(set) var stopFailed: Set<String> = []
     @Published private(set) var confirmation = StopConfirmation()
@@ -226,17 +226,18 @@ final class DevService: ObservableObject {
         }
     }
 
-    func fetch(_ repo: RepoSnapshot) {
-        guard !fetching.contains(repo.url) else { return }
-        fetching.insert(repo.url)
-        fetchFailed.remove(repo.url)
-        queue.async { [weak self] in
-            let ok = CommandRunner.run(GitCommand.fetch(repo: repo.url)) != nil
+    func pull(_ repo: RepoSnapshot) {
+        guard !pulling.contains(repo.url) else { return }
+        pulling.insert(repo.url)
+        pullFailed.remove(repo.url)
+        // Not on `queue`: a slow remote must not hold up the rest of the tab.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let ok = CommandRunner.run(GitCommand.pull(repo: repo.url)) != nil
             let snapshot = Self.snapshot(repo.url, label: repo.label)
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.fetching.remove(repo.url)
-                if !ok { self.fetchFailed.insert(repo.url) }
+                self.pulling.remove(repo.url)
+                if !ok { self.pullFailed.insert(repo.url) }
                 if let index = self.repos.firstIndex(where: { $0.url == repo.url }) {
                     self.repos[index] = snapshot
                 }

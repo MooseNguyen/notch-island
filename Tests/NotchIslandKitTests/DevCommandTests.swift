@@ -6,7 +6,7 @@ struct DevCommandTests {
     let repo = url("file:///Users/me/Dev/my%20app;rm")
 
     @Test func gitNeverRunsRepoConfiguredCommandsOrPrompts() {
-        for command in [GitCommand.status(repo: repo), GitCommand.lastCommit(repo: repo), GitCommand.fetch(repo: repo)] {
+        for command in [GitCommand.status(repo: repo), GitCommand.lastCommit(repo: repo), GitCommand.pull(repo: repo)] {
             #expect(command.executable == "/usr/bin/git")
             #expect(Array(command.arguments.prefix(4)) == ["-c", "core.fsmonitor=false", "-C", "/Users/me/Dev/my app;rm"])
             #expect(environmentValue("GIT_TERMINAL_PROMPT", in: command) == "0")
@@ -18,9 +18,28 @@ struct DevCommandTests {
         #expect(GitCommand.status(repo: repo).arguments.suffix(3) == ["status", "--porcelain=v2", "--branch"])
     }
 
-    @Test func fetchHasALongerTimeout() {
-        #expect(GitCommand.fetch(repo: repo).timeout == 30)
-        #expect(GitCommand.status(repo: repo).timeout < 30)
+    @Test func pullOnlyMovesForward() throws {
+        let root = makeTemporaryDirectory()
+        defer { deleteFile(root) }
+        let origin = root.appendingPathComponent("origin"), clone = root.appendingPathComponent("clone")
+        makeFolder(named: "origin", in: root)
+        try runGit(["init", "--quiet", "--initial-branch=main"], in: origin)
+        func status() -> RepoStatus? { CommandRunner.run(GitCommand.status(repo: clone)).flatMap(GitStatusParser.parse) }
+
+        try commitFile("one", in: origin)
+        try runGit(["clone", "--quiet", origin.path, clone.path], in: root)
+        try commitFile("two", in: origin)
+        #expect(CommandRunner.run(GitCommand.pull(repo: clone)) != nil)
+        #expect(readText(clone.appendingPathComponent("file.txt")) == "two")
+
+        // Both sides changed the same file: refused, also for someone whose pulls rebase.
+        try runGit(["config", "pull.rebase", "true"], in: clone)
+        try commitFile("theirs", in: origin)
+        try commitFile("mine", in: clone)
+        #expect(CommandRunner.run(GitCommand.pull(repo: clone)) == nil)
+        #expect(readText(clone.appendingPathComponent("file.txt")) == "mine")
+        #expect(status()?.hasDiverged == true)
+        #expect(status()?.changedFiles == 0)
     }
 
     @Test func runsWithoutAShell() {
