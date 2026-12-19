@@ -55,13 +55,38 @@ enum DockTab: String, CaseIterable, Codable, Identifiable {
         raw.compactMap(DockTab.init(rawValue:))
     }
 
-    /// `enabled` with `tab` switched on or off, in canonical order. The last tab stays on,
+    /// `saved` as an order of every tab: duplicates are dropped, and a tab missing from it goes
+    /// right after the one that precedes it by default.
+    static func completeOrder(_ saved: [DockTab]) -> [DockTab] {
+        var order: [DockTab] = []
+        for tab in saved where !order.contains(tab) { order.append(tab) }
+        var previous: DockTab?
+        for tab in allCases {
+            if !order.contains(tab) {
+                let index = previous.flatMap { order.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+                order.insert(tab, at: index)
+            }
+            previous = tab
+        }
+        return order
+    }
+
+    /// `order` with `tab` moved `step` positions; unchanged if that would leave the list.
+    static func moving(_ tab: DockTab, by step: Int, in order: [DockTab]) -> [DockTab] {
+        guard let index = order.firstIndex(of: tab), order.indices.contains(index + step) else { return order }
+        var moved = order
+        moved.remove(at: index)
+        moved.insert(tab, at: index + step)
+        return moved
+    }
+
+    /// `enabled` with `tab` switched on or off, following `order`. The last tab stays on,
     /// so the open notch always has something to show.
-    static func toggling(_ tab: DockTab, in enabled: [DockTab]) -> [DockTab] {
+    static func toggling(_ tab: DockTab, in enabled: [DockTab], order: [DockTab]) -> [DockTab] {
         if enabled.contains(tab) {
             return enabled.count > 1 ? enabled.filter { $0 != tab } : enabled
         }
         let wanted = Set(enabled + [tab])
-        return allCases.filter(wanted.contains)
+        return order.filter(wanted.contains)
     }
 }

@@ -45,14 +45,24 @@ struct SettingsView: View {
             UpdatesSection(updates: updates, settings: settings)
 
             Section("Tabs") {
-                ForEach(DockTab.allCases) { tab in
-                    Toggle(isOn: Binding(
-                        get: { settings.enabledTabs.contains(tab) },
-                        set: { _ in settings.enabledTabs = DockTab.toggling(tab, in: settings.enabledTabs) }
-                    )) {
+                ForEach(settings.tabOrder) { tab in
+                    HStack {
                         Label(tab.title, systemImage: tab.symbol)
+                        Spacer()
+                        moveButton(tab, by: -1, symbol: "chevron.up", direction: "up")
+                        moveButton(tab, by: 1, symbol: "chevron.down", direction: "down")
+                        Toggle("Show \(tab.title)", isOn: Binding(
+                            get: { settings.enabledTabs.contains(tab) },
+                            set: { _ in
+                                settings.enabledTabs = DockTab.toggling(tab, in: settings.enabledTabs, order: settings.tabOrder)
+                            }
+                        ))
+                        .labelsHidden()
+                        .disabled(settings.enabledTabs == [tab])
                     }
-                    .disabled(settings.enabledTabs == [tab])
+                }
+                if settings.tabOrder != DockTab.allCases {
+                    Button("Reset Order") { settings.tabOrder = DockTab.allCases }
                 }
             }
 
@@ -131,6 +141,21 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 440, height: 560)
+    }
+
+    private func moveButton(_ tab: DockTab, by step: Int, symbol: String, direction: String) -> some View {
+        let moved = DockTab.moving(tab, by: step, in: settings.tabOrder)
+        return Button {
+            settings.tabOrder = moved
+        } label: {
+            Image(systemName: symbol)
+                .frame(width: 18, height: 18)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(moved == settings.tabOrder)
+        .help("Move \(direction)")
+        .accessibilityLabel("Move \(tab.title) \(direction)")
     }
 
     private func addZone() {
