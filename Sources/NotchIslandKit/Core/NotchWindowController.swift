@@ -13,6 +13,7 @@ final class NotchWindowController {
     private var pendingHover: DispatchWorkItem?
     private var swipe = SwipeAccumulator()
     private var eyesObserver: AnyCancellable?
+    private var hudObserver: AnyCancellable?
     private(set) var screen: NSScreen
     /// Set once the pointer is over the open notch, so a hotkey/menu open isn't closed by a twitch.
     private var enteredSinceOpen = false
@@ -42,6 +43,9 @@ final class NotchWindowController {
         eyesObserver = environment.settings.$eyesEnabled.sink { [weak self] enabled in
             self?.model.eyesEnabled = enabled
         }
+        hudObserver = environment.hud.$visible.map { $0 != nil }.removeDuplicates().sink { [weak self] visible in
+            self?.model.hudVisible = visible
+        }
     }
 
     /// The display was resized or moved: follow it.
@@ -56,6 +60,7 @@ final class NotchWindowController {
         inputMonitor?.stop()
         inputMonitor = nil
         eyesObserver = nil
+        hudObserver = nil
         panel.orderOut(nil)
     }
 
@@ -72,7 +77,7 @@ final class NotchWindowController {
         )
         let panelSize = CGSize(
             width: NotchMetrics.maxContentSize.width + 2 * (Self.earRadius + Self.shadowPadding),
-            height: NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: NotchMetrics.maxContentSize.height)
+            height: NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: NotchMetrics.maxContentSize.height, hudVisible: true)
                 + Self.shadowPadding
         )
         panel.setFrame(NotchMetrics.panelFrame(screenFrame: screen.frame, contentSize: panelSize), display: true)
@@ -159,7 +164,7 @@ final class NotchWindowController {
         case .right: model.cycleTab(by: 1, within: environment.settings.enabledTabs)
         case .up:
             // Only above the tab content, so scrolling a list never closes the notch.
-            let chromeHeight = NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: 0)
+            let chromeHeight = NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: 0, hudVisible: model.hudVisible)
             if location.y >= screen.frame.maxY - chromeHeight { close() }
         case .down:
             break

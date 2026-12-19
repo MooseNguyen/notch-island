@@ -33,10 +33,9 @@ struct LiveActivityResolverTests {
 
 struct ClosedLayoutTests {
     @Test func wingWidths() {
-        #expect(ClosedLayout.wingWidth(activity: .capture(.image), hudVisible: false) == 72)
-        #expect(ClosedLayout.wingWidth(activity: .power(charging: false, percent: 10), hudVisible: false) == 46)
-        #expect(ClosedLayout.wingWidth(activity: nil, hudVisible: true) == 46)
-        #expect(ClosedLayout.wingWidth(activity: nil, hudVisible: false) == 0)
+        #expect(ClosedLayout.wingWidth(activity: .capture(.image)) == 72)
+        #expect(ClosedLayout.wingWidth(activity: .power(charging: false, percent: 10)) == 46)
+        #expect(ClosedLayout.wingWidth(activity: nil) == 0)
     }
 
     @Test func aRunningBuildSitsBesideTheFace() {

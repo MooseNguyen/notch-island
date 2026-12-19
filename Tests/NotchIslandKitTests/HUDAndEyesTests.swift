@@ -53,9 +53,3 @@ struct EyeMathTests {
         #expect(offset.dx > 0 && offset.dx < 3)
     }
 }
-
-struct HUDLayoutTests {
-    @Test func hudBeatsActivityForWidth() {
-        #expect(ClosedLayout.wingWidth(activity: .capture(.text), hudVisible: true) == 46)
-    }
-}

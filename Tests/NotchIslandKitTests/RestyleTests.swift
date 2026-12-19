@@ -34,16 +34,19 @@ struct OpenLayoutTests {
 
     @Test func openHeightStacksHeaderEyesTabsAndContent() {
         let expected: CGFloat = 32 + 18 + 8 + 30 + 12 + 300
-        #expect(NotchMetrics.openHeight(notchHeight: 32, contentHeight: 300) == expected)
+        #expect(NotchMetrics.openHeight(notchHeight: 32, contentHeight: 300, hudVisible: false) == expected)
+        #expect(NotchMetrics.openHeight(notchHeight: 32, contentHeight: 300, hudVisible: true) == expected + 30)
     }
 
-    @Test func closedHeightGrowsOnlyForEyes() {
-        #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: true) == 50)
-        #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: false) == 32)
+    @Test func closedHeightGrowsForEyesAndLevelStrip() {
+        #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: true, hudVisible: false) == 50)
+        #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: false, hudVisible: false) == 32)
+        #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: true, hudVisible: true) == 80)
+        #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: false, hudVisible: true) == 62)
     }
 
     @Test func idleWingsAreHiddenNowThatEyesSitBelow() {
-        #expect(ClosedLayout.wingWidth(activity: nil, hudVisible: false) == 0)
+        #expect(ClosedLayout.wingWidth(activity: nil) == 0)
     }
 }
 

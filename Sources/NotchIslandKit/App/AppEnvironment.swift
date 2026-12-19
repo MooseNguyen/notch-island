@@ -8,6 +8,7 @@ final class AppEnvironment {
     let activities = LiveActivityCenter()
     let power: PowerService
     let hud: HUDService
+    let mediaKeys: MediaKeyInterceptor
     let clipboard: ClipboardService
     let tray = TrayStore()
     let pomodoro: PomodoroService
@@ -41,6 +42,7 @@ final class AppEnvironment {
     private lazy var settingsWindow = SettingsWindowController(
         settings: settings,
         updates: updates,
+        mediaKeys: mediaKeys,
         hotKeyAvailable: { [unowned self] in self.hotKeyAvailable },
         micHotKeyAvailable: { [unowned self] in self.micHotKeyAvailable },
         plainTextHotKeyAvailable: { [unowned self] in self.plainTextHotKeyAvailable }
@@ -53,6 +55,7 @@ final class AppEnvironment {
         self.settings = settings
         power = PowerService(activities: activities)
         hud = HUDService(settings: settings)
+        mediaKeys = MediaKeyInterceptor(handle: hud.handle)
         clipboard = ClipboardService(activities: activities, settings: settings)
         pomodoro = PomodoroService(settings: settings, activities: activities)
         calendar = CalendarService(activities: activities)
@@ -71,6 +74,7 @@ final class AppEnvironment {
     func startServices() {
         power.start()
         hud.start()
+        mediaKeys.start(settings: settings)
         clipboard.start()
         calendar.start()
         audioOutput.start()

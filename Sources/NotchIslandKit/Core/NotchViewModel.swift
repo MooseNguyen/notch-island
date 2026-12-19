@@ -13,6 +13,8 @@ final class NotchViewModel {
     var jsonExpanded = false
     /// Mirrors the "eyes" setting; the closed notch grows an eye band when on.
     var eyesEnabled = true
+    /// Mirrors the HUD service; the notch grows a strip while a volume or brightness change shows.
+    var hudVisible = false
     var notchSize = CGSize(width: NotchMetrics.fakeNotchWidth, height: NotchMetrics.fakeNotchHeight)
     var screenFrame = CGRect(x: 0, y: 0, width: 1512, height: 982)
     var screenWidth: CGFloat { screenFrame.width }
@@ -32,12 +34,12 @@ final class NotchViewModel {
         if isOpen {
             return CGSize(
                 width: contentSize.width + 2 * earRadius,
-                height: NotchMetrics.openHeight(notchHeight: notchSize.height, contentHeight: contentSize.height)
+                height: NotchMetrics.openHeight(notchHeight: notchSize.height, contentHeight: contentSize.height, hudVisible: hudVisible)
             )
         }
         return CGSize(
             width: notchSize.width + 2 * (closedWingWidth + earRadius),
-            height: NotchMetrics.closedHeight(notchHeight: notchSize.height, eyesEnabled: eyesEnabled)
+            height: NotchMetrics.closedHeight(notchHeight: notchSize.height, eyesEnabled: eyesEnabled, hudVisible: hudVisible)
         )
     }
 

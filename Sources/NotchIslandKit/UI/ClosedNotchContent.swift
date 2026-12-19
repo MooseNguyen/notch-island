@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// The closed notch: the HUD or a live activity in the wings, and the eyes in a band below
-/// (with a running CI build beside them).
+/// The closed notch: a live activity in the wings, the eyes in a band below (with a running CI
+/// build beside them), then the volume or brightness strip while it shows.
 struct ClosedNotchContent: View {
     let model: NotchViewModel
     @ObservedObject private var activities: LiveActivityCenter
-    @ObservedObject private var hud: HUDService
+    private let hud: HUDService
     @ObservedObject private var nowPlaying: NowPlayingService
     @ObservedObject private var airDrop: AirDropSender
 
     init(model: NotchViewModel, environment: AppEnvironment) {
         self.model = model
         _activities = ObservedObject(wrappedValue: environment.activities)
-        _hud = ObservedObject(wrappedValue: environment.hud)
+        hud = environment.hud
         _nowPlaying = ObservedObject(wrappedValue: environment.nowPlaying)
         _airDrop = ObservedObject(wrappedValue: environment.airDrop)
     }
@@ -22,15 +22,13 @@ struct ClosedNotchContent: View {
     }
 
     private var wingWidth: CGFloat {
-        ClosedLayout.wingWidth(activity: wingActivity, hudVisible: hud.visible != nil)
+        ClosedLayout.wingWidth(activity: wingActivity)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if let kind = hud.visible {
-                    HUDWings(kind: kind, notchWidth: model.notchSize.width, wingWidth: wingWidth)
-                } else if let activity = wingActivity {
+                if let activity = wingActivity {
                     ActivityWings(activity: activity, notchWidth: model.notchSize.width, wingWidth: wingWidth, artwork: ActivityArtwork.image(for: activity, nowPlaying: nowPlaying.artwork, sent: airDrop.sent?.preview))
                 } else {
                     Color.clear
@@ -48,6 +46,8 @@ struct ClosedNotchContent: View {
                         }
                     }
             }
+
+            HUDBand(hud: hud, width: model.notchSize.width + 2 * wingWidth)
         }
         .onAppear { model.closedWingWidth = wingWidth }
         .onChange(of: wingWidth) { _, width in model.closedWingWidth = width }

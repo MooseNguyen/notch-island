@@ -27,6 +27,7 @@ struct OpenNotchContent: View {
             } else {
                 Color.clear.frame(height: NotchMetrics.eyeBandHeight)
             }
+            HUDBand(hud: environment.hud, width: model.notchSize.width)
             Spacer().frame(height: NotchMetrics.eyeSpacing)
             tabBar
                 .frame(height: NotchMetrics.tabBarHeight)

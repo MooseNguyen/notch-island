@@ -1,7 +1,7 @@
 import AudioToolbox
 import CoreAudio
 
-/// Volume and mute of the default output device, with change callbacks.
+/// Volume and mute of the default output device, with change callbacks and setters.
 final class SystemAudio {
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var onChange: (() -> Void)?
@@ -49,6 +49,24 @@ final class SystemAudio {
         var size = UInt32(MemoryLayout<UInt32>.size)
         let status = AudioObjectGetPropertyData(device, &Self.muteAddress, 0, nil, &size, &value)
         return status == noErr && value != 0
+    }
+
+    /// False when the device has no volume of its own (most HDMI and some USB outputs).
+    func setVolume(_ level: Float) -> Bool {
+        set(&Self.volumeAddress, to: Float32(level))
+    }
+
+    /// False when the device can't be muted.
+    func setMuted(_ muted: Bool) -> Bool {
+        set(&Self.muteAddress, to: UInt32(muted ? 1 : 0))
+    }
+
+    private func set<Value: BitwiseCopyable>(_ address: inout AudioObjectPropertyAddress, to value: Value) -> Bool {
+        var settable = DarwinBoolean(false)
+        guard AudioObjectHasProperty(device, &address),
+              AudioObjectIsPropertySettable(device, &address, &settable) == noErr, settable.boolValue else { return false }
+        var value = value
+        return AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<Value>.size), &value) == noErr
     }
 
     /// Re-attaches level listeners when the default output changes (e.g. AirPods connect).

@@ -125,8 +125,7 @@ enum ClosedLayout {
     }
 
     /// Idle wings are hidden: the eyes live in the band under the notch.
-    static func wingWidth(activity: LiveActivity?, hudVisible: Bool) -> CGFloat {
-        if hudVisible { return wing }
+    static func wingWidth(activity: LiveActivity?) -> CGFloat {
         if let activity { return activity.isWide ? wideWing : wing }
         return 0
     }
