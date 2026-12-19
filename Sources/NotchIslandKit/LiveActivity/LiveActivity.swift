@@ -112,6 +112,18 @@ enum ClosedLayout {
     static let wideWing: CGFloat = 72
     static let wing: CGFloat = 46
 
+    /// A running build lasts minutes, so it sits beside the face in the eye band instead of
+    /// widening the notch. Without the face there is no band, and it goes in the wings.
+    static func sitsBesideFace(_ activity: LiveActivity?, eyesEnabled: Bool) -> Bool {
+        guard eyesEnabled, case .ciRunning = activity else { return false }
+        return true
+    }
+
+    /// What the wings show: everything that doesn't sit beside the face.
+    static func wingActivity(_ activity: LiveActivity?, eyesEnabled: Bool) -> LiveActivity? {
+        sitsBesideFace(activity, eyesEnabled: eyesEnabled) ? nil : activity
+    }
+
     /// Idle wings are hidden: the eyes live in the band under the notch.
     static func wingWidth(activity: LiveActivity?, hudVisible: Bool) -> CGFloat {
         if hudVisible { return wing }

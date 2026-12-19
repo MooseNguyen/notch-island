@@ -172,8 +172,13 @@ final class DevService: ObservableObject {
         }
     }
 
+    /// Preferred first: iTerm2, or macOS's own Terminal where it isn't installed.
+    private static let terminalBundleIDs = ["com.googlecode.iterm2", "com.apple.Terminal"]
+
+    /// Opens a terminal window in the repository's folder.
     func openInTerminal(_ repo: RepoSnapshot) {
-        guard let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { return }
+        guard let terminal = Self.terminalBundleIDs.lazy
+            .compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).first else { return }
         NSWorkspace.shared.open([repo.url], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
     }
 

@@ -12,7 +12,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   when focus ends, a squint when the break ends, droopy when a battery is low, green while
   charging, wide eyes a couple of minutes before a meeting, a nod while music plays, a
   sideways look while the timer is paused, a red head shake when a CI build fails and a hop
-  when one passes.
+  when one passes. A running build sits beside the face, level with it, so the notch stays
+  narrow; with the face turned off it uses the wings.
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
   centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
@@ -59,7 +60,7 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   - Dev: listening TCP ports (click to open `localhost:PORT`; Stop asks for a second click,
     then sends SIGTERM to your own processes) and the git repositories in one or more
     folders (default `~/Dev`; add or remove folders in Settings): branch, changed files, commits to push/pull, last
-    commit, with Fetch, Terminal and Finder buttons. A CI card lists the GitHub Actions runs
+    commit, with Fetch, terminal (iTerm2, or Terminal if it isn't installed) and Finder buttons. A CI card lists the GitHub Actions runs
     of those repositories: every queued or running run, then each repository's latest result
     (click to open it on GitHub; failed or cancelled runs get a re-run button that asks for a
     second click, then re-runs the failed jobs). A running build shows how long it has run
@@ -70,8 +71,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     repositories only refresh while the tab is open. The Island's Dev card also shows the
     latest CI run.
   - CI in the background ("Watch CI in the background" in Settings, on by default): the
-    closed notch shows how many builds are running (or, for a single one, about how many
-    minutes it has left: `~2m`), warns when one fails, cheers briefly when one passes (a
+    closed notch shows a hammer while a build runs, with the count when there are several (or,
+    for a single one, about how many minutes it has left: `~2m`), warns when one fails, cheers briefly when one passes (a
     failure at the same moment wins) and tells you when someone asks for your review. Pull
     requests are read with every full look (one extra `gh` call). It asks GitHub
     every 2 minutes, every 20 s for repositories with a build going, every 30 s while a CI
@@ -206,7 +207,7 @@ Tests/NotchIslandKitTests/            pure-logic tests
   file-system event source and only poll while a partial file exists; CPU, memory and network
   sampling runs only while the Island tab is visible; the eyes redraw only when where they look changes
   (snapped to quarter points) and once per blink. Looping motions (the sleeping face, the
-  nod to music, the Now Playing bars) run in Core Animation at 15–60 frames a second, so they
+  nod to music, the Now Playing bars, the icon of a running build) run in Core Animation at 15–60 frames a second, so they
   cost the app nothing per frame; a SwiftUI `repeatForever` animation re-laid out the whole
   notch on every frame (about 7 % CPU, and much more in WindowServer, while the face slept).
 - **Secrets.** Pasteboard entries marked concealed/transient (password managers) are never

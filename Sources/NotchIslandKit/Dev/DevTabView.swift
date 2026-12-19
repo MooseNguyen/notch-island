@@ -135,7 +135,7 @@ struct DevTabView: View {
             } else {
                 IconButton(symbol: "arrow.down.circle", label: "Fetch \(repo.name)") { service.fetch(repo) }
             }
-            IconButton(symbol: "terminal", label: "Open \(repo.name) in Terminal") { service.openInTerminal(repo) }
+            IconButton(symbol: "terminal", label: "Open \(repo.name) in the terminal") { service.openInTerminal(repo) }
             IconButton(symbol: "folder", label: "Show \(repo.name) in Finder") { service.revealInFinder(repo) }
         }
         .frame(minHeight: 30)

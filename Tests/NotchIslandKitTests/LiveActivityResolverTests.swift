@@ -38,6 +38,25 @@ struct ClosedLayoutTests {
         #expect(ClosedLayout.wingWidth(activity: nil, hudVisible: true) == 46)
         #expect(ClosedLayout.wingWidth(activity: nil, hudVisible: false) == 0)
     }
+
+    @Test func aRunningBuildSitsBesideTheFace() {
+        let running = LiveActivity.ciRunning(count: 1, minutesLeft: 3)
+        #expect(ClosedLayout.sitsBesideFace(running, eyesEnabled: true))
+        #expect(ClosedLayout.wingActivity(running, eyesEnabled: true) == nil)
+    }
+
+    @Test func aRunningBuildUsesTheWingsWithoutTheFace() {
+        let running = LiveActivity.ciRunning(count: 1)
+        #expect(!ClosedLayout.sitsBesideFace(running, eyesEnabled: false))
+        #expect(ClosedLayout.wingActivity(running, eyesEnabled: false) == running)
+    }
+
+    @Test func otherActivitiesStayInTheWings() {
+        for activity in [LiveActivity.ciFailed(repo: "a", count: 1), .ciPassed(repo: "a", count: 1), .nowPlaying(isPlaying: true)] {
+            #expect(ClosedLayout.wingActivity(activity, eyesEnabled: true) == activity)
+        }
+        #expect(!ClosedLayout.sitsBesideFace(nil, eyesEnabled: true))
+    }
 }
 
 struct PowerSnapshotTests {
