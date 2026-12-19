@@ -17,7 +17,10 @@ final class NowPlayingService: ObservableObject {
     private let activities: LiveActivityCenter
     private var state = NowPlayingState()
     private var observers: [NSObjectProtocol] = []
+    /// The song whose cover the Apple Events fallback shows or is fetching.
     private var artworkKey: String?
+    /// The same for covers sent by the adapter.
+    private var coverFilter = CoverFilter()
     private var viewers = ViewerCount()
     private var mediaRemote: MediaRemoteSource?
     /// NSAppleScript and the permission check block; they run here, one at a time.
@@ -107,13 +110,13 @@ final class NowPlayingService: ObservableObject {
         switch update {
         case .nothing:
             publish(nil)
-            artwork = nil
-            artworkKey = nil
+            clearArtwork()
         case .track(let incoming, let artworkData):
             publish(incoming)
-            if incoming.artworkKey != artworkKey || artworkData != nil {
-                artworkKey = incoming.artworkKey
-                artwork = artworkData.flatMap(NSImage.init(data:))
+            switch coverFilter.receive(key: incoming.artworkKey, data: artworkData) {
+            case .keep: break
+            case .clear: artwork = nil
+            case .show(let data): artwork = NSImage(data: data)
             }
         }
     }
@@ -121,12 +124,17 @@ final class NowPlayingService: ObservableObject {
     private func mediaRemoteUnavailable() {
         mediaRemote = nil
         publish(state.track)
-        artwork = nil
+        clearArtwork()
+    }
+
+    private func clearArtwork() {
+        if artwork != nil { artwork = nil }
         artworkKey = nil
+        coverFilter.reset()
     }
 
     private func publish(_ newTrack: NowPlayingTrack?) {
-        track = newTrack
+        if track != newTrack { track = newTrack }
         if let newTrack, newTrack.isPlaying {
             activities.post(.nowPlaying(isPlaying: true))
         } else {
@@ -138,8 +146,7 @@ final class NowPlayingService: ObservableObject {
         state.receive(incoming, from: player)
         publish(state.track)
         guard let track else {
-            artwork = nil
-            artworkKey = nil
+            clearArtwork()
             return
         }
         if track.artworkKey != artworkKey {

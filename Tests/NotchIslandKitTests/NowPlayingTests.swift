@@ -80,3 +80,21 @@ struct NowPlayingSafetyTests {
         #expect(!music.isWide)
     }
 }
+
+struct CoverFilterTests {
+    let one = utf8("cover 1"), two = utf8("cover 2")
+
+    @Test func decodesACoverOnlyWhenItChanges() {
+        var filter = CoverFilter()
+        #expect(filter.receive(key: "A", data: one) == .show(one))
+        #expect(filter.receive(key: "A", data: one) == .keep)
+        #expect(filter.receive(key: "A", data: nil) == .keep)
+        // Songs of one album share their cover.
+        #expect(filter.receive(key: "B", data: one) == .keep)
+        #expect(filter.receive(key: "B", data: two) == .show(two))
+        #expect(filter.receive(key: "C", data: nil) == .clear)
+        #expect(filter.receive(key: "C", data: two) == .show(two))
+        filter.reset()
+        #expect(filter.receive(key: "C", data: two) == .show(two))
+    }
+}

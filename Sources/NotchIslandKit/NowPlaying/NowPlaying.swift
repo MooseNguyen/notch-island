@@ -172,6 +172,37 @@ enum MediaRemoteParser {
     }
 }
 
+/// Decides what an update means for the cover on screen, so the same picture is decoded once.
+/// The adapter sends it again with every play, pause and seek.
+struct CoverFilter {
+    enum Change: Equatable {
+        case keep, clear
+        case show(Data)
+    }
+
+    private var key: String?
+    private var data: Data?
+
+    /// - Parameter key: the song (`NowPlayingTrack.artworkKey`).
+    mutating func receive(key: String, data: Data?) -> Change {
+        let isNewSong = key != self.key
+        self.key = key
+        guard let data else {
+            // Covers can arrive after their song, and updates may leave them out.
+            guard isNewSong else { return .keep }
+            self.data = nil
+            return .clear
+        }
+        guard data != self.data else { return .keep }
+        self.data = data
+        return .show(data)
+    }
+
+    mutating func reset() {
+        self = CoverFilter()
+    }
+}
+
 struct NowPlayingState {
     private(set) var track: NowPlayingTrack?
 
