@@ -73,7 +73,10 @@ enum BluetoothParser {
 /// Connected Bluetooth devices and their batteries for the Mac card. Reads only while the
 /// Island tab is visible, once a minute, off the main thread.
 final class BluetoothService: ObservableObject {
+    /// Published only when they change, so an unchanged reading redraws nothing.
     @Published private(set) var devices: [BluetoothDevice] = []
+    /// Hears about every reading, changed or not.
+    var onReading: (([BluetoothDevice]) -> Void)?
 
     static let refreshInterval: TimeInterval = 60
 
@@ -84,6 +87,12 @@ final class BluetoothService: ObservableObject {
     private var inFlight = false
 
     private var viewers = ViewerCount()
+    private let read: () -> [BluetoothDevice]
+
+    /// - Parameter read: takes a few seconds, so it runs off the main thread.
+    init(read: @escaping () -> [BluetoothDevice] = BluetoothService.readDevices) {
+        self.read = read
+    }
 
     func setVisible(_ visible: Bool) {
         switch viewers.set(visible) {
@@ -116,13 +125,22 @@ final class BluetoothService: ObservableObject {
     private func refresh() {
         guard !inFlight else { return }
         inFlight = true
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            let output = CommandRunner.run(BluetoothParser.command) ?? ""
-            let devices = BluetoothParser.connectedDevices(json: Data(output.utf8))
+        DispatchQueue.global(qos: .utility).async { [weak self, read] in
+            let devices = read()
             DispatchQueue.main.async {
                 self?.inFlight = false
-                self?.devices = devices
+                self?.apply(devices)
             }
         }
+    }
+
+    func apply(_ devices: [BluetoothDevice]) {
+        if devices != self.devices { self.devices = devices }
+        onReading?(devices)
+    }
+
+    static func readDevices() -> [BluetoothDevice] {
+        let output = CommandRunner.run(BluetoothParser.command) ?? ""
+        return BluetoothParser.connectedDevices(json: Data(output.utf8))
     }
 }

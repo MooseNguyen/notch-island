@@ -90,18 +90,23 @@ final class SystemStats: ObservableObject {
 
     private func sample() {
         if let current = CPUTicks.read() {
-            if let previous { cpuPercent = CPUTicks.usagePercent(from: previous, to: current) }
+            if let previous {
+                let percent = CPUTicks.usagePercent(from: previous, to: current)
+                if percent != cpuPercent { cpuPercent = percent }
+            }
             previous = current
         }
-        memoryUsed = Self.usedMemory() ?? memoryUsed
+        if let used = Self.usedMemory(), used != memoryUsed { memoryUsed = used }
         if let counters = NetworkCounters.read() {
             let now = ProcessInfo.processInfo.systemUptime
             if let previousNetwork {
-                network = NetworkRate(from: previousNetwork.counters, to: counters, seconds: now - previousNetwork.at)
+                let rate = NetworkRate(from: previousNetwork.counters, to: counters, seconds: now - previousNetwork.at)
+                if rate != network { network = rate }
             }
             previousNetwork = (counters, now)
         }
-        thermal = ThermalLevel(ProcessInfo.processInfo.thermalState)
+        let thermal = ThermalLevel(ProcessInfo.processInfo.thermalState)
+        if thermal != self.thermal { self.thermal = thermal }
     }
 
     var memoryFraction: Double {

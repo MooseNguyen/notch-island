@@ -218,9 +218,10 @@ final class DevService: ObservableObject {
             let labels = RepoLabels.labels(for: urls)
             let snapshots = urls.map { Self.snapshot($0, label: labels[$0] ?? $0.lastPathComponent) }
             DispatchQueue.main.async {
-                self?.reposInFlight = false
-                self?.folderExists = exists
-                self?.repos = snapshots
+                guard let self else { return }
+                self.reposInFlight = false
+                if self.folderExists != exists { self.folderExists = exists }
+                if self.repos != snapshots { self.repos = snapshots }
             }
         }
     }

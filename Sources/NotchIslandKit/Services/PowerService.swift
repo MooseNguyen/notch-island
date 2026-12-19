@@ -36,7 +36,10 @@ enum BatteryHealth {
 
 /// Publishes battery state and posts a short wing when the charger is plugged or unplugged.
 final class PowerService: ObservableObject {
+    /// Published only when it changes, so an unchanged reading redraws nothing.
     @Published private(set) var snapshot: PowerSnapshot?
+    /// Hears about every reading after the first, changed or not.
+    var onReading: ((PowerSnapshot) -> Void)?
 
     private let activities: LiveActivityCenter
     private var runLoopSource: CFRunLoopSource?
@@ -65,7 +68,8 @@ final class PowerService: ObservableObject {
     private func refresh() {
         let previous = snapshot
         guard let next = Self.read() else { return }
-        snapshot = next
+        if next != snapshot { snapshot = next }
+        onReading?(next)
         if let previous, previous.onAC != next.onAC {
             activities.post(.power(charging: next.onAC, percent: next.percent), duration: Self.plugEventSeconds)
         }

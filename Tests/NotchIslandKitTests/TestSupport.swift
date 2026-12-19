@@ -1,6 +1,7 @@
 // Foundation helpers live in their own file: importing Foundation next to Testing needs a
 // cross-import overlay that the Command Line Tools toolchain does not ship.
 import AppKit
+import Combine
 import Foundation
 @testable import NotchIslandKit
 
@@ -307,4 +308,13 @@ func pasteboardTypes(_ pasteboard: NSPasteboard) -> [String] {
 
 func githubURL(_ run: Int) -> URL {
     URL(string: "https://github.com/o/r/actions/runs/\(run)")!
+}
+
+/// How many times `object` announces a change while `work` runs.
+func countChanges<Object: ObservableObject>(of object: Object, during work: () -> Void) -> Int {
+    var count = 0
+    let observer = object.objectWillChange.sink { _ in count += 1 }
+    work()
+    observer.cancel()
+    return count
 }

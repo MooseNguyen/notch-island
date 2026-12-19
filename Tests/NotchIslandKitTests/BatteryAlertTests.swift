@@ -80,3 +80,33 @@ struct DeviceBatteryAlertTests {
         #expect(alert.isWide)
     }
 }
+
+@MainActor
+struct BatteryReadingTests {
+    private static let buds = [BluetoothDevice(name: "Buds", kind: "Headphones", batteries: [BatteryReading(label: nil, percent: 25)])]
+
+    @Test func raisingTheLevelWarnsAboutAnUnchangedBattery() {
+        let settings = AppSettings(defaults: freshDefaults())
+        let activities = LiveActivityCenter()
+        let bluetooth = BluetoothService(read: { Self.buds })
+        let alerts = BatteryAlertService(power: PowerService(activities: activities), bluetooth: bluetooth, settings: settings, activities: activities)
+        withExtendedLifetime(alerts) {
+            settings.batteryAlertPercent = 20
+            bluetooth.apply(Self.buds)
+            #expect(activities.current == nil)
+            settings.batteryAlertPercent = 30
+            bluetooth.apply(Self.buds)
+            #expect(activities.current == .batteryAlert(.deviceLow(name: "Buds", percent: 25)))
+        }
+    }
+
+    @Test func unchangedDevicesAreNotPublished() {
+        let bluetooth = BluetoothService(read: { Self.buds })
+        let changes = countChanges(of: bluetooth) {
+            bluetooth.apply(Self.buds)
+            bluetooth.apply(Self.buds)
+        }
+        #expect(changes == 1)
+        #expect(bluetooth.devices == Self.buds)
+    }
+}

@@ -69,16 +69,14 @@ final class BatteryAlertService {
     init(power: PowerService, bluetooth: BluetoothService, settings: AppSettings, activities: LiveActivityCenter) {
         alerts = BatteryAlerts(lowPercent: settings.batteryAlertPercent)
         settings.$batteryAlertPercent.sink { [weak self] in self?.alerts.lowPercent = $0 }.store(in: &observers)
+        let post: (BatteryAlert?) -> Void = { alert in
+            guard let alert, settings.batteryAlerts else { return }
+            activities.post(.batteryAlert(alert), duration: BatteryAlert.displaySeconds)
+        }
+        // Every reading counts, not only changed ones: the level to warn at may have moved.
+        power.onReading = { [weak self] snapshot in post(self?.alerts.update(mac: snapshot)) }
+        bluetooth.onReading = { [weak self] devices in post(self?.alerts.update(devices: devices).first) }
+        if let snapshot = power.snapshot { post(alerts.update(mac: snapshot)) }
         settings.$batteryAlerts.sink { bluetooth.setBackgroundPolling($0) }.store(in: &observers)
-        power.$snapshot.compactMap { $0 }.sink { [weak self] snapshot in
-            guard let self, let alert = self.alerts.update(mac: snapshot), settings.batteryAlerts else { return }
-            activities.post(.batteryAlert(alert), duration: BatteryAlert.displaySeconds)
-        }
-        .store(in: &observers)
-        bluetooth.$devices.dropFirst().sink { [weak self] devices in
-            guard let self, let alert = self.alerts.update(devices: devices).first, settings.batteryAlerts else { return }
-            activities.post(.batteryAlert(alert), duration: BatteryAlert.displaySeconds)
-        }
-        .store(in: &observers)
     }
 }
