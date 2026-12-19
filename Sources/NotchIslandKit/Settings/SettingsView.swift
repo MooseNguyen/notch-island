@@ -186,7 +186,8 @@ struct SettingsView: View {
     }
 }
 
-/// Hosts the settings form in a regular window.
+/// Hosts the settings form in a regular window, built when it is shown and dropped when it
+/// closes, so the form takes no memory the rest of the time.
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private let settings: AppSettings
@@ -237,5 +238,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         previousApp?.activate()
         previousApp = nil
+        // AppKit still uses the window until this returns.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.window?.isVisible == false else { return }
+            // AppKit keeps a closed window until the next one opens; take the form out of it.
+            self.window?.contentViewController = nil
+            self.window = nil
+        }
     }
 }
