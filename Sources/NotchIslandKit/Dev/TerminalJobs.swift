@@ -13,8 +13,16 @@ struct TerminalJob: Equatable, Identifiable {
 
     var id: Int32 { pid }
 
+    /// Only the program's name ("npm"): the arguments can hold a secret.
+    var program: String {
+        let first = title.prefix { $0 != " " }
+        return String(first.split(separator: "/").last ?? first)
+    }
+
     /// "45s", "12m", "2h 5m", "3d".
-    var ageLabel: String {
+    var ageLabel: String { Self.age(seconds) }
+
+    static func age(_ seconds: Int) -> String {
         if seconds < 60 { return String(seconds) + "s" }
         let minutes = seconds / 60
         if minutes < 60 { return String(minutes) + "m" }
@@ -29,6 +37,14 @@ struct TerminalHost: Equatable {
     let name: String
     /// nil for iTerm2, whose sessions belong to a helper outside the app.
     let appPath: String?
+
+    static let iTermBundleID = "com.googlecode.iterm2"
+
+    /// Whether this is the app at `bundlePath`.
+    func matches(bundlePath: String?, bundleID: String?) -> Bool {
+        guard let appPath else { return bundleID == Self.iTermBundleID }
+        return bundlePath == appPath
+    }
 }
 
 /// Finds foreground jobs in `ps` output. Command lines can hold secrets typed as arguments, so

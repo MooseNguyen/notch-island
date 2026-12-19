@@ -24,6 +24,7 @@ final class AppEnvironment {
     let dev: DevService
     let ci: CIService
     let agents: AgentService
+    private let commands: CommandWatchService
     let bluetooth = BluetoothService()
     let camera = CameraService()
     let weather = WeatherService()
@@ -67,6 +68,7 @@ final class AppEnvironment {
         dev = DevService(settings: settings)
         ci = CIService(settings: settings, activities: activities, screen: screen)
         agents = AgentService(settings: settings, activities: activities)
+        commands = CommandWatchService(settings: settings, activities: activities, screen: screen)
         airDrop = AirDropSender(activities: activities)
         nowPlaying = NowPlayingService(activities: activities)
         shortcuts = ShortcutsService(settings: settings)
@@ -87,6 +89,7 @@ final class AppEnvironment {
         nowPlaying.start()
         ci.start()
         agents.start()
+        commands.start()
         microphone.start()
         micHotKey = HotKey(keyCode: kVK_ANSI_M, modifiers: controlKey | optionKey) { [weak self] in
             self?.microphone.toggle()

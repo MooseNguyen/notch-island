@@ -6,10 +6,10 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   in place of the face, as bars with a wave running through them and the level in percent. The wings show a live
   activity (copy/screenshot, files sent with AirDrop, download in progress or done,
   Pomodoro, low battery or fully charged, a new version out, microphone muted, camera or
-  microphone in use by another app, charger plugged, meeting soon, GitHub Actions builds
+  microphone in use by another app, charger plugged, meeting soon, a long terminal command done, GitHub Actions builds
   running, just failed or just passed, music playing with its cover). Downloads show a percentage for Safari and the size so far for other browsers.
   A small face that follows the pointer sits in a band under the notch and reacts to these
-  events: a green smile on a copy, surprised by a screenshot, a wink when files are sent or a download finishes, a hop
+  events: a green smile on a copy, surprised by a screenshot, a wink when files are sent, a download or a long terminal command finishes, a hop
   when focus ends, a squint when the break ends, droopy when a battery is low, green while
   charging, wide eyes a couple of minutes before a meeting, a nod while music plays, a
   sideways look while the timer is paused, a red head shake when a CI build fails and a hop
@@ -87,6 +87,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     [GitHub CLI](https://cli.github.com) installed and signed in (`gh auth login`). Everything in
     the tab only refreshes while the tab is open. The Island's Dev card also shows the
     latest CI run.
+  - Long commands ("Tell when a terminal command finishes" in Settings, on by default): when a
+    command that ran 30 seconds or more ends while its terminal app isn't in front, the closed
+    notch shows the program and how long it took (`npm · 2:10`), and the face winks.
   - CI in the background ("Watch CI in the background" in Settings, on by default): the
     closed notch shows how many builds are running (with the face turned off, about how many
     minutes a single one has left: `~2m`), warns when one fails, cheers briefly when one passes (a
@@ -240,7 +243,7 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - **Cheap when idle.** Brightness is polled every 0.3 s (one private call) and the clipboard's
   change count every 0.6 s; both rest while the screens sleep or are locked (`ScreenActivity`),
   as CI does. Downloads use a file-system event source and only poll while a partial file
-  exists; CPU, memory and network sampling runs only while the Island tab is visible; a missing
+  exists; every 10 s the kernel is asked which commands are in a terminal's foreground, and `ps` runs only for a new one; CPU, memory and network sampling runs only while the Island tab is visible; a missing
   Accessibility permission is looked for every 2 s for a minute, then every 30 s. Readings are
   published only when they change, so an unchanged one redraws nothing. The eyes follow the
   pointer (in quarter-point steps), glance and blink with Core Animation, without redrawing the
@@ -296,6 +299,9 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - Terminal commands come from `ps`. A command line can hold a token typed as an argument: it
   is shown as it is in the terminal, never stored or logged. Whether a command passed or
   failed isn't shown, because macOS doesn't tell one app how another's process ended.
+- The notice about a finished command shows only the program's name. It isn't given for commands
+  inside tmux or screen, which belong to no app's window, nor in an editor's own terminal while
+  the editor is in front.
 - Containers need the `docker` command (looked up where Docker Desktop, Homebrew, OrbStack and
   Rancher Desktop put it).
 - Only repositories directly inside the Dev folders are listed: the 8 most recently changed

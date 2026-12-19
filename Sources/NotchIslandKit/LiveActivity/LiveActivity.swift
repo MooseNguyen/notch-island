@@ -51,6 +51,8 @@ enum LiveActivity: Equatable {
     case agentsWaiting(count: Int)
     /// Claude sessions just stopped working.
     case agentsDone(count: Int)
+    /// Long terminal commands just ended; `program` and `duration` are the latest one's.
+    case commandDone(program: String, duration: TimeInterval, count: Int = 1)
     case batteryAlert(BatteryAlert)
     /// A newer release is out (shown once per version).
     case update(version: String)
@@ -80,25 +82,26 @@ enum LiveActivity: Equatable {
         case .reviewRequested: return 6
         case .ciPassed: return 7
         case .agentsDone: return 8
-        case .batteryAlert: return 9
-        case .update: return 10
-        case .microphone(.cannotMute): return 11
-        case .microphone(.muted): return 12
-        case .inUse(.camera): return 13
-        case .inUse(.microphone): return 14
-        case .power: return 15
-        case .meeting: return 16
-        case .pomodoro: return 17
-        case .download: return 18
-        case .ciRunning: return 19
-        case .nowPlaying: return 20
+        case .commandDone: return 9
+        case .batteryAlert: return 10
+        case .update: return 11
+        case .microphone(.cannotMute): return 12
+        case .microphone(.muted): return 13
+        case .inUse(.camera): return 14
+        case .inUse(.microphone): return 15
+        case .power: return 16
+        case .meeting: return 17
+        case .pomodoro: return 18
+        case .download: return 19
+        case .ciRunning: return 20
+        case .nowPlaying: return 21
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
         switch self {
-        case .capture, .shared, .timerAlert, .ciFailed, .agentsWaiting, .reviewRequested, .batteryAlert, .update, .microphone, .inUse: return true
+        case .capture, .shared, .timerAlert, .ciFailed, .agentsWaiting, .reviewRequested, .commandDone, .batteryAlert, .update, .microphone, .inUse: return true
         default: return false
         }
     }
