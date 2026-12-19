@@ -120,6 +120,10 @@ func currentUserID() -> UInt32 {
     getuid()
 }
 
+func ownProcessID() -> Int32 {
+    getpid()
+}
+
 func environmentValue(_ key: String, in command: Command) -> String? {
     command.environment?[key]
 }
@@ -195,6 +199,10 @@ func makeImage() -> NSImage {
 
 func writeText(_ text: String, to url: URL) {
     try? text.write(to: url, atomically: true, encoding: .utf8)
+}
+
+func readText(_ url: URL) -> String? {
+    try? String(contentsOf: url, encoding: .utf8)
 }
 
 func secondsFromNow(_ seconds: Double) -> Date {

@@ -66,6 +66,12 @@ final class ClipboardService: ObservableObject {
         lastChangeCount = pasteboard.changeCount
     }
 
+    /// Copies a snippet. It isn't recorded in the history, but the notch shows the copy.
+    func copySnippet(_ snippet: Snippet) {
+        copy(text: snippet.text)
+        showCapture(.text)
+    }
+
     /// ⌃⌥V: keeps only the plain text of what is on the clipboard, so pasting it drops fonts,
     /// colours and links. A secret keeps its "don't record" markers. The copy isn't recorded
     /// again, and the notch says what happened.
@@ -193,10 +199,12 @@ final class ClipboardService: ObservableObject {
     private func record(_ item: ClipboardItem) {
         deleteFiles(of: history.insert(item))
         commit()
-        if settings.captureAnimationsEnabled {
-            let kind: CaptureKind = item.text == nil ? .image : .text
-            activities.post(.capture(kind), duration: kind.displaySeconds)
-        }
+        showCapture(item.text == nil ? .image : .text)
+    }
+
+    private func showCapture(_ kind: CaptureKind) {
+        guard settings.captureAnimationsEnabled else { return }
+        activities.post(.capture(kind), duration: kind.displaySeconds)
     }
 
     // MARK: - Persistence

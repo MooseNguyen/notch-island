@@ -25,6 +25,7 @@ final class AppSettings: ObservableObject {
         static let pinnedShortcuts = "pinnedShortcuts"
         static let checkForUpdates = "checkForUpdates"
         static let ciWatchInBackground = "ciWatchInBackground"
+        static let agentsBesideEyes = "agentsBesideEyes"
     }
 
     private let defaults: UserDefaults
@@ -61,6 +62,8 @@ final class AppSettings: ObservableObject {
     @Published var checkForUpdates: Bool { didSet { defaults.set(checkForUpdates, forKey: Key.checkForUpdates) } }
     /// Watch GitHub Actions runs while no CI card is open, for the closed notch and failure alerts.
     @Published var ciWatchInBackground: Bool { didSet { defaults.set(ciWatchInBackground, forKey: Key.ciWatchInBackground) } }
+    /// Show running Claude Code sessions beside the eyes of the closed notch.
+    @Published var agentsBesideEyes: Bool { didSet { defaults.set(agentsBesideEyes, forKey: Key.agentsBesideEyes) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -70,7 +73,10 @@ final class AppSettings: ObservableObject {
             // Tabs added since the list was saved show up once; after that the user decides.
             let known = defaults.stringArray(forKey: Key.knownTabs).map(DockTab.decodeKnown) ?? DockTab.legacyTabs
             let wanted = Set(DockTab.decodeKnown(raw) + DockTab.allCases.filter { !known.contains($0) })
-            enabledTabs = order.filter(wanted.contains)
+            let tabs = order.filter(wanted.contains)
+            enabledTabs = tabs
+            // They are known from now on, so without saving them they would be gone next launch.
+            defaults.set(tabs.map(\.rawValue), forKey: Key.enabledTabs)
         } else {
             enabledTabs = order
         }
@@ -88,6 +94,7 @@ final class AppSettings: ObservableObject {
         batteryAlerts = defaults.object(forKey: Key.batteryAlerts) as? Bool ?? true
         checkForUpdates = defaults.object(forKey: Key.checkForUpdates) as? Bool ?? true
         ciWatchInBackground = defaults.object(forKey: Key.ciWatchInBackground) as? Bool ?? true
+        agentsBesideEyes = defaults.object(forKey: Key.agentsBesideEyes) as? Bool ?? true
         batteryAlertPercent = min(50, max(10, defaults.object(forKey: Key.batteryAlertPercent) as? Int ?? 20))
         devFolders = defaults.stringArray(forKey: Key.devFolders).flatMap { $0.isEmpty ? nil : $0 }
             ?? defaults.string(forKey: Key.legacyDevFolder).map { [$0] }

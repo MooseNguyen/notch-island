@@ -37,8 +37,8 @@ struct TabOrderTests {
 
     @Test func completeOrderDropsDuplicatesAndPlacesMissingTabs() {
         // Music is missing: it goes after Tray, the tab before it by default, wherever Tray is.
-        let saved: [DockTab] = [.tools, .tray, .tools, .island, .clipboard, .dev, .timer, .calendar]
-        #expect(DockTab.completeOrder(saved) == [.tools, .tray, .music, .island, .clipboard, .dev, .timer, .calendar])
+        let saved: [DockTab] = [.tools, .tray, .tools, .island, .clipboard, .dev, .agents, .timer, .calendar]
+        #expect(DockTab.completeOrder(saved) == [.tools, .tray, .music, .island, .clipboard, .dev, .agents, .timer, .calendar])
         #expect(DockTab.completeOrder([]) == DockTab.allCases)
     }
 
@@ -61,5 +61,17 @@ struct TabOrderTests {
 
         settings.enabledTabs = DockTab.toggling(.tools, in: settings.enabledTabs, order: settings.tabOrder)
         #expect(settings.enabledTabs == settings.tabOrder)
+    }
+
+    @Test func newTabJoinsACustomOrderAndStaysAfterRelaunch() {
+        let defaults = freshDefaults()
+        let beforeAgents = ["tools", "dev", "island", "clipboard", "tray", "music", "timer", "calendar"]
+        defaults.set(beforeAgents, forKey: "tabOrder")
+        defaults.set(beforeAgents, forKey: "enabledTabs")
+        defaults.set(beforeAgents, forKey: "knownTabs")
+
+        let expected: [DockTab] = [.tools, .dev, .agents, .island, .clipboard, .tray, .music, .timer, .calendar]
+        #expect(AppSettings(defaults: defaults).enabledTabs == expected)
+        #expect(AppSettings(defaults: defaults).enabledTabs == expected)
     }
 }

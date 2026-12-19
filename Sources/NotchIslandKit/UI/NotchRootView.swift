@@ -36,6 +36,13 @@ struct NotchRootView: View {
                     .padding(.horizontal, ear)
                     .transition(.opacity)
             }
+
+            CaptureLight(
+                activities: environment.activities,
+                rim: NotchShape(earRadius: ear, bottomRadius: bottomRadius, closed: false),
+                // Over the open dashboard it would be a glare.
+                allowsFlash: !model.isOpen
+            )
         }
         .frame(width: model.shapeSize(earRadius: ear).width, height: model.shapeSize(earRadius: ear).height)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

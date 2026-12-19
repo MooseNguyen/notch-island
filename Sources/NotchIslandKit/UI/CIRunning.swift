@@ -2,24 +2,7 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// A running CI build at the two ends of the eye band, level with the face.
-struct CIRunningBand: View {
-    let count: Int
-    let minutesLeft: Int?
-
-    var body: some View {
-        HStack(spacing: 0) {
-            CIRunningIcon()
-            Spacer()
-            CIRunningLabel(count: count, minutesLeft: minutesLeft)
-        }
-        // Clear of the notch's rounded bottom corners.
-        .padding(.horizontal, 14)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// "~3m" when the time left is known, else a hammer, with the count when several builds run.
+/// In the wings, with the face off: "~3m" when the time left is known, else a hammer, with the count when several builds run.
 struct CIRunningLabel: View {
     let count: Int
     let minutesLeft: Int?
@@ -45,24 +28,47 @@ struct CIRunningIcon: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        SpinningSymbol(isSpinning: !reduceMotion)
+        SpinningSymbol(symbol: .build, isSpinning: !reduceMotion)
             .frame(width: 16, height: 16)
             .accessibilityElement()
             .accessibilityLabel("CI running")
     }
 }
 
-/// The icon as a Core Animation layer: a build runs for minutes, and turning it in the render
+/// The icon as a Core Animation layer: it turns for minutes, and turning it in the render
 /// server costs the app nothing per frame.
-private struct SpinningSymbol: NSViewRepresentable {
+struct SpinningSymbol: NSViewRepresentable {
+    let symbol: Symbol
     let isSpinning: Bool
 
     func makeNSView(context: Context) -> SpinningSymbolView {
-        SpinningSymbolView()
+        SpinningSymbolView(symbol: symbol)
     }
 
     func updateNSView(_ view: SpinningSymbolView, context: Context) {
         view.isSpinning = isSpinning
+    }
+
+    /// What turns, and how often it is redrawn: the icons are small, and more frames would only
+    /// keep the window server busy.
+    struct Symbol {
+        let image: NSImage?
+        let secondsPerTurn: CFTimeInterval
+        let frameRate: Float
+
+        static let build = Symbol(name: "arrow.triangle.2.circlepath", color: .systemYellow, secondsPerTurn: 2.4, frameRate: 30)
+        /// Claude can work for hours, so this one turns slower on fewer frames.
+        static let agents = Symbol(name: AgentsRunningIcon.symbol, color: .systemOrange, secondsPerTurn: 6, frameRate: 12)
+
+        private init(name: String, color: NSColor, secondsPerTurn: CFTimeInterval, frameRate: Float) {
+            image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                .withSymbolConfiguration(
+                    NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+                        .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+                )
+            self.secondsPerTurn = secondsPerTurn
+            self.frameRate = frameRate
+        }
     }
 }
 
@@ -70,21 +76,15 @@ final class SpinningSymbolView: NSView {
     var isSpinning = false {
         didSet { if isSpinning != oldValue { needsLayout = true } }
     }
-    private let symbol = CALayer()
+    private let symbol: SpinningSymbol.Symbol
+    private let icon = CALayer()
     private static let key = "spin"
-    private static let secondsPerTurn: CFTimeInterval = 2.4
-    /// The icon is small and turns slowly; more frames would only keep the window server busy.
-    private static let frameRate: Float = 30
-    private static let image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)?
-        .withSymbolConfiguration(
-            NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-                .applying(NSImage.SymbolConfiguration(paletteColors: [.systemYellow]))
-        )
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    init(symbol: SpinningSymbol.Symbol) {
+        self.symbol = symbol
+        super.init(frame: .zero)
         wantsLayer = true
-        layer?.addSublayer(symbol)
+        layer?.addSublayer(icon)
     }
 
     @available(*, unavailable)
@@ -99,29 +99,29 @@ final class SpinningSymbolView: NSView {
 
     override func layout() {
         super.layout()
-        guard let image = Self.image else { return }
+        guard let image = symbol.image else { return }
         let scale = window?.backingScaleFactor ?? 2
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        symbol.contentsScale = scale
-        symbol.contents = image.layerContents(forContentsScale: scale)
-        symbol.bounds = CGRect(origin: .zero, size: image.size)
-        symbol.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        icon.contentsScale = scale
+        icon.contents = image.layerContents(forContentsScale: scale)
+        icon.bounds = CGRect(origin: .zero, size: image.size)
+        icon.position = CGPoint(x: bounds.midX, y: bounds.midY)
         CATransaction.commit()
         updateSpin()
     }
 
     /// Leaves a turning icon alone, so a layout pass doesn't make it jump back.
     private func updateSpin() {
-        guard isSpinning else { return symbol.removeAnimation(forKey: Self.key) }
-        guard symbol.animation(forKey: Self.key) == nil else { return }
+        guard isSpinning else { return icon.removeAnimation(forKey: Self.key) }
+        guard icon.animation(forKey: Self.key) == nil else { return }
         let animation = CABasicAnimation(keyPath: "transform.rotation.z")
         animation.fromValue = 0
         // Clockwise, the way the arrows point.
         animation.toValue = -2 * Double.pi
-        animation.duration = Self.secondsPerTurn
+        animation.duration = symbol.secondsPerTurn
         animation.repeatCount = .infinity
-        animation.preferredFrameRateRange = CAFrameRateRange(minimum: Self.frameRate / 2, maximum: Self.frameRate, preferred: Self.frameRate)
-        symbol.add(animation, forKey: Self.key)
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: symbol.frameRate / 2, maximum: symbol.frameRate, preferred: symbol.frameRate)
+        icon.add(animation, forKey: Self.key)
     }
 }

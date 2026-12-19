@@ -7,7 +7,7 @@ struct MirrorTests {
         let defaults = freshDefaults()
         defaults.set(["island", "mirror", "dev"], forKey: "enabledTabs")
         defaults.set(["island", "clipboard", "tray", "dev", "timer", "calendar", "mirror", "tools"], forKey: "knownTabs")
-        #expect(AppSettings(defaults: defaults).enabledTabs == [.island, .music, .dev])
+        #expect(AppSettings(defaults: defaults).enabledTabs == [.island, .music, .dev, .agents])
     }
 
     @Test func cameraAccessStates() {

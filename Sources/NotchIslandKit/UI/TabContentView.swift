@@ -10,7 +10,7 @@ struct TabContentView: View {
         Group {
             switch model.selectedTab {
             case .clipboard:
-                ClipboardTabView(service: environment.clipboard)
+                ClipboardTabView(service: environment.clipboard, snippets: environment.snippets, state: environment.clipboardTab)
             case .tray:
                 TrayTabView(store: environment.tray, airDrop: environment.airDrop, clipboard: environment.clipboard)
             case .timer:
@@ -23,6 +23,8 @@ struct TabContentView: View {
                 MusicTabView(nowPlaying: environment.nowPlaying, audio: environment.audioOutput)
             case .dev:
                 DevTabView(service: environment.dev, ci: environment.ci)
+            case .agents:
+                AgentsTabView(service: environment.agents)
             case .tools:
                 ToolsTabView(
                     model: model,
