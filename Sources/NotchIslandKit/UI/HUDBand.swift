@@ -10,7 +10,7 @@ struct HUDBand: View {
             LevelStrip(kind: kind, pulse: hud.pulse)
                 // Clear of the notch's rounded bottom corners.
                 .padding(.horizontal, 12)
-                .frame(width: width, height: NotchMetrics.eyeBandHeight)
+                .frame(width: width, height: NotchMetrics.hudBandHeight)
                 .transition(.opacity)
         }
     }

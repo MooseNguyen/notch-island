@@ -33,12 +33,12 @@ struct OpenLayoutTests {
     }
 
     @Test func openHeightStacksHeaderEyesTabsAndContent() {
-        let expected: CGFloat = 32 + 22 + 8 + 30 + 12 + 300
+        let expected: CGFloat = 32 + 15 + 8 + 30 + 12 + 300
         #expect(NotchMetrics.openHeight(notchHeight: 32, contentHeight: 300) == expected)
     }
 
     @Test func theLevelStripTakesTheEyesPlace() {
-        #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: true, hudVisible: false) == 54)
+        #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: true, hudVisible: false) == 47)
         #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: false, hudVisible: false) == 32)
         #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: true, hudVisible: true) == 54)
         #expect(NotchMetrics.closedHeight(notchHeight: 32, eyesEnabled: false, hudVisible: true) == 54)

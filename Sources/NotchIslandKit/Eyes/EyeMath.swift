@@ -22,12 +22,12 @@ struct EyeGaze: Equatable {
     var left: CGSize
     var right: CGSize
 
-    static let eyeSize = CGSize(width: 4, height: 6)
-    static let gap: CGFloat = 13
-    static let travel: CGFloat = 2
+    static let eyeSize = CGSize(width: 3, height: 4.6)
+    static let gap: CGFloat = 10
+    static let travel: CGFloat = 1.5
     static let step: CGFloat = 0.25
     /// The eyes sit this far above the middle of their band, which leaves room for the mouth.
-    static let lift: CGFloat = 2.5
+    static let lift: CGFloat = 1.75
     static let ahead = EyeGaze(left: .zero, right: .zero)
 
     init(left: CGSize, right: CGSize) {

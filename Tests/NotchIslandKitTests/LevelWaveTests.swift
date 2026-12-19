@@ -23,7 +23,7 @@ struct LevelWaveTests {
             let rest = LevelWave.restHeight(bar: index, level: 1)
             #expect(rest * LevelWave.crest(restHeight: rest) <= LevelWave.height)
         }
-        #expect(LevelWave.height <= NotchMetrics.eyeBandHeight)
+        #expect(LevelWave.height <= NotchMetrics.hudBandHeight)
     }
 
     @Test func theLastLitBarStandsOut() {

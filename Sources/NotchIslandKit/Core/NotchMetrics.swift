@@ -6,7 +6,9 @@ enum NotchMetrics {
     static let fakeNotchHeight: CGFloat = 32
     static let screenMargin: CGFloat = 40
     /// Strip under the notch that holds the eyes; a volume or brightness change takes their place.
-    static let eyeBandHeight: CGFloat = 22
+    static let eyeBandHeight: CGFloat = 15
+    /// The volume or brightness strip needs more room than the face, for the moment it shows.
+    static let hudBandHeight: CGFloat = 22
     /// Gap between the eyes and the tab bar when open.
     static let eyeSpacing: CGFloat = 8
     /// Row of tab icons between the eyes and the tab content.
@@ -81,9 +83,9 @@ enum NotchMetrics {
         notchHeight + eyeBandHeight + eyeSpacing + tabBarHeight + tabBarSpacing + contentHeight
     }
 
-    /// Height of the closed notch; the eye band hangs below it when the eyes are on or a
-    /// volume or brightness change shows in their place.
+    /// Height of the closed notch; the eye band hangs below it when the eyes are on, or the
+    /// taller level strip while a volume or brightness change shows.
     static func closedHeight(notchHeight: CGFloat, eyesEnabled: Bool, hudVisible: Bool) -> CGFloat {
-        notchHeight + (eyesEnabled || hudVisible ? eyeBandHeight : 0)
+        notchHeight + (hudVisible ? hudBandHeight : eyesEnabled ? eyeBandHeight : 0)
     }
 }

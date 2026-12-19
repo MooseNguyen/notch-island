@@ -11,7 +11,7 @@ struct FaceLine: Shape, Equatable {
     var middle: CGFloat
     var thickness: CGFloat
 
-    static func flat(width: CGFloat, thickness: CGFloat = 1.6) -> FaceLine {
+    static func flat(width: CGFloat, thickness: CGFloat = 1.2) -> FaceLine {
         FaceLine(halfWidth: (width - thickness) / 2, ends: 0, middle: 0, thickness: thickness)
     }
 
@@ -51,17 +51,17 @@ extension FaceMood {
     /// - Parameter side: -1 for the left eye, 1 for the right one.
     func eye(side: CGFloat) -> FaceLine {
         let open = FaceLine.oval(width: EyeGaze.eyeSize.width, height: EyeGaze.eyeSize.height)
-        let arch = FaceLine(halfWidth: 2.3, ends: 1.2, middle: -1.3, thickness: 1.5)
+        let arch = FaceLine(halfWidth: 1.8, ends: 0.9, middle: -1, thickness: 1.2)
         switch self {
         case .happy, .celebrating, .charged: return arch
         case .wink: return side > 0 ? arch : open
-        case .squinting: return side > 0 ? .flat(width: 5) : open
-        case .sleepy: return .flat(width: 5, thickness: 1.4)
-        case .determined, .upset: return .flat(width: 5, thickness: 1.8)
+        case .squinting: return side > 0 ? .flat(width: 3.8) : open
+        case .sleepy: return .flat(width: 3.8, thickness: 1.1)
+        case .determined, .upset: return .flat(width: 3.8, thickness: 1.4)
         // A heavy lid: low and half as tall.
-        case .tired: return FaceLine(halfWidth: 0.6, ends: 1.4, middle: 1.4, thickness: 3)
-        case .surprised: return .oval(width: 4.4, height: 7)
-        case .alert: return .oval(width: 5, height: 7.5)
+        case .tired: return FaceLine(halfWidth: 0.5, ends: 1, middle: 1, thickness: 2.3)
+        case .surprised: return .oval(width: 3.3, height: 5.3)
+        case .alert: return .oval(width: 3.8, height: 5.7)
         case .neutral, .grooving, .waiting, .refusing, .eating: return open
         }
     }
@@ -77,13 +77,13 @@ extension FaceMood {
 
     var mouth: FaceLine {
         switch self {
-        case .neutral: return .flat(width: 6)
-        case .sleepy, .determined, .waiting, .squinting: return .flat(width: 4)
-        case .happy, .wink, .charged, .grooving: return FaceLine(halfWidth: 2.6, ends: -0.8, middle: 0.8, thickness: 1.5)
-        case .celebrating: return FaceLine(halfWidth: 2.4, ends: -0.8, middle: 0.8, thickness: 2.6)
-        case .tired, .upset, .refusing: return FaceLine(halfWidth: 2.3, ends: 0.8, middle: -0.8, thickness: 1.5)
-        case .surprised, .alert: return .oval(width: 3, height: 3.4)
-        case .eating: return .oval(width: 4.6, height: 4.8)
+        case .neutral: return .flat(width: 4.6)
+        case .sleepy, .determined, .waiting, .squinting: return .flat(width: 3)
+        case .happy, .wink, .charged, .grooving: return FaceLine(halfWidth: 2, ends: -0.6, middle: 0.6, thickness: 1.2)
+        case .celebrating: return FaceLine(halfWidth: 1.8, ends: -0.6, middle: 0.6, thickness: 2)
+        case .tired, .upset, .refusing: return FaceLine(halfWidth: 1.8, ends: 0.6, middle: -0.6, thickness: 1.2)
+        case .surprised, .alert: return .oval(width: 2.3, height: 2.6)
+        case .eating: return .oval(width: 3.4, height: 3.6)
         }
     }
 }

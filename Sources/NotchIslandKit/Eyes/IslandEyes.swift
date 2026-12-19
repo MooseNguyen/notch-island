@@ -33,7 +33,7 @@ struct IslandEyes: View {
 
     private static let gap = EyeGaze.gap
     /// How far the mouth's middle sits below the eyes' middle.
-    private static let mouthDrop: CGFloat = 7.5
+    private static let mouthDrop: CGFloat = 5.5
     /// Around each eye, for its wider shapes and the glow.
     private static let eyeRoom: CGFloat = 18
     private static let morph = Animation.spring(response: 0.38, dampingFraction: 0.78)
@@ -76,7 +76,7 @@ struct IslandEyes: View {
     /// The face itself. It lives in its own hosting view, so animations are declared here:
     /// transactions from this view don't reach it.
     private var face: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Bracket(opensLeft: true, tint: tint)
                 .modifier(MoodGlow(mood: mood, tint: tint))
             HStack(spacing: Self.gap) {
@@ -89,7 +89,7 @@ struct IslandEyes: View {
                         Cheek()
                         Cheek()
                     }
-                    .offset(y: 4)
+                    .offset(y: 3)
                     .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -145,7 +145,7 @@ struct IslandEyes: View {
             if mood == .neutral, idleSeconds >= 3 {
                 glance = Bool.random()
                     ? .zero
-                    : CGSize(width: CGFloat.random(in: -2.5...2.5), height: CGFloat.random(in: -1.5...1.5))
+                    : CGSize(width: CGFloat.random(in: -2...2), height: CGFloat.random(in: -1...1))
             }
         }
     }
@@ -157,9 +157,9 @@ struct IslandEyes: View {
 
     /// Where both eyes look when they don't follow the pointer.
     private var fixedLook: CGSize? {
-        if case .looking(let side) = model.reaction, mood == .neutral { return CGSize(width: 3 * side, height: 1) }
+        if case .looking(let side) = model.reaction, mood == .neutral { return CGSize(width: 2.25 * side, height: 0.75) }
         // Waiting on a paused timer: a steady look to the side.
-        if mood == .waiting { return CGSize(width: 2.5, height: -1) }
+        if mood == .waiting { return CGSize(width: 2, height: -0.75) }
         return idleSeconds < 3 ? nil : glance
     }
 }
@@ -190,18 +190,18 @@ private struct Eye: View {
 
 /// One side of the face: a thin arc like "(" or ")", as tall as the eyes.
 private struct Bracket: View {
-    private static let height: CGFloat = 9
+    private static let height: CGFloat = 7
     let opensLeft: Bool
     let tint: Color
 
     var body: some View {
         Path { path in
-            let x: CGFloat = opensLeft ? 2.5 : 0
+            let x: CGFloat = opensLeft ? 2 : 0
             path.move(to: CGPoint(x: x, y: 0))
-            path.addQuadCurve(to: CGPoint(x: x, y: Self.height), control: CGPoint(x: opensLeft ? -1.5 : 4, y: Self.height / 2))
+            path.addQuadCurve(to: CGPoint(x: x, y: Self.height), control: CGPoint(x: opensLeft ? -1.2 : 3.2, y: Self.height / 2))
         }
-        .stroke(tint.opacity(0.8), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
-        .frame(width: 2.5, height: Self.height)
+        .stroke(tint.opacity(0.8), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+        .frame(width: 2, height: Self.height)
     }
 }
 
@@ -210,6 +210,6 @@ private struct Cheek: View {
     var body: some View {
         Ellipse()
             .fill(Color(red: 1.0, green: 0.4, blue: 0.55).opacity(0.55))
-            .frame(width: 5, height: 3)
+            .frame(width: 3.8, height: 2.2)
     }
 }
