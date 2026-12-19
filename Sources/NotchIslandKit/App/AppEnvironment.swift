@@ -6,6 +6,7 @@ import Combine
 final class AppEnvironment {
     let settings: AppSettings
     let activities = LiveActivityCenter()
+    let screen = ScreenActivity()
     let power: PowerService
     let hud: HUDService
     let mediaKeys: MediaKeyInterceptor
@@ -64,7 +65,7 @@ final class AppEnvironment {
         calendar = CalendarService(activities: activities)
         downloads = DownloadWatcher(activities: activities)
         dev = DevService(settings: settings)
-        ci = CIService(settings: settings, activities: activities)
+        ci = CIService(settings: settings, activities: activities, screen: screen)
         agents = AgentService(settings: settings, activities: activities)
         airDrop = AirDropSender(activities: activities)
         nowPlaying = NowPlayingService(activities: activities)
@@ -76,6 +77,7 @@ final class AppEnvironment {
     }
 
     func startServices() {
+        screen.start()
         power.start()
         hud.start()
         mediaKeys.start(settings: settings)
