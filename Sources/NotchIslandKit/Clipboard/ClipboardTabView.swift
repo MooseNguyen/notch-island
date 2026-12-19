@@ -194,8 +194,8 @@ private struct ClipboardCard: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let image = service.image(for: item) {
-            Image(nsImage: image)
+        if let thumbnail = service.thumbnail(for: item) {
+            Image(decorative: thumbnail, scale: 1)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: 60)

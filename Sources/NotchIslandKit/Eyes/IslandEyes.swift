@@ -10,7 +10,7 @@ import SwiftUI
 /// finishes, a bounce when focus ends, a squint when the break ends, droopy when a battery is
 /// low, green when charging, wide eyes before a meeting, a nod while music plays, a
 /// sideways look while the timer is paused, and a red head shake when a CI build fails.
-/// One slow task drives blinks, glances and the sleep check; nothing redraws on a timer otherwise.
+/// One slow task drives blinks, glances and the sleep check (see `FaceLife`); nothing redraws on a timer otherwise.
 /// The eyes, reacting to the current live activity. Only this small view watches the
 /// activities, so a Pomodoro tick (every second) doesn't re-evaluate the whole open notch.
 struct ActivityEyes: View {
@@ -27,9 +27,8 @@ struct IslandEyes: View {
     /// The live activity on the notch, if any.
     var activity: LiveActivity?
 
-    @State private var blinks = 0
-    @State private var glance: CGSize = .zero
-    @State private var idleSeconds: TimeInterval = 0
+    /// Blinks and glances; the eye layers follow it, this view reads only its `rest`.
+    @State private var life = FaceLife()
 
     private static let gap = EyeGaze.gap
     /// How far the mouth's middle sits below the eyes' middle.
@@ -57,7 +56,7 @@ struct IslandEyes: View {
     }
 
     private var mood: FaceMood {
-        FaceMood.resolve(isOpen: model.isOpen, activity: activity, idleSeconds: idleSeconds, reaction: model.reaction)
+        FaceMood.resolve(isOpen: model.isOpen, activity: activity, rest: life.rest, reaction: model.reaction)
     }
 
     var body: some View {
@@ -66,11 +65,8 @@ struct IslandEyes: View {
             .frame(maxWidth: .infinity)
             .frame(height: NotchMetrics.eyeBandHeight)
             .accessibilityHidden(true)
-            .onChange(of: model.pointerSecond) { _, _ in
-                idleSeconds = 0
-                if glance != .zero { glance = .zero }
-            }
-            .task { await life() }
+            .onChange(of: mood, initial: true) { _, mood in life.mood = mood }
+            .task { await life.run(following: model) }
     }
 
     /// The face itself. It lives in its own hosting view, so animations are declared here:
@@ -113,7 +109,7 @@ struct IslandEyes: View {
     }
 
     private func eye(side: CGFloat) -> some View {
-        GazeHost(model: model, side: side, fixedLook: fixedLook, blinks: blinks, content: Eye(mood: mood, tint: tint, side: side)
+        GazeHost(model: model, side: side, fixedLook: fixedLook, life: life, content: Eye(mood: mood, tint: tint, side: side)
             .modifier(MoodGlow(mood: mood, tint: tint))
             .frame(width: Self.eyeRoom, height: Self.eyeRoom)
             // Its own hosting view, so the change of mood is animated here too.
@@ -128,39 +124,12 @@ struct IslandEyes: View {
         !(model.isOpen && (mood == .neutral || mood == .happy))
     }
 
-    /// Blinks every few seconds; while the pointer rests, also glances around and counts idle time.
-    private func life() async {
-        var lastWake = ContinuousClock.now
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(Double.random(in: 2.5...5)))
-            let now = ContinuousClock.now
-            let elapsed = now - lastWake
-            lastWake = now
-            idleSeconds += Double(elapsed.components.seconds)
-
-            if ![.sleepy, .tired, .wink, .upset].contains(mood) {
-                await blink()
-                if Int.random(in: 0..<4) == 0 { await blink() }
-            }
-            if mood == .neutral, idleSeconds >= 3 {
-                glance = Bool.random()
-                    ? .zero
-                    : CGSize(width: CGFloat.random(in: -2...2), height: CGFloat.random(in: -1...1))
-            }
-        }
-    }
-
-    private func blink() async {
-        blinks += 1
-        try? await Task.sleep(for: .milliseconds(300))
-    }
-
-    /// Where both eyes look when they don't follow the pointer.
+    /// A look that belongs to the mood or the reaction; it beats the pointer and the glances.
     private var fixedLook: CGSize? {
         if case .looking(let side) = model.reaction, mood == .neutral { return CGSize(width: 2.25 * side, height: 0.75) }
         // Waiting on a paused timer: a steady look to the side.
         if mood == .waiting { return CGSize(width: 2, height: -0.75) }
-        return idleSeconds < 3 ? nil : glance
+        return nil
     }
 }
 

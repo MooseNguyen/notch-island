@@ -13,7 +13,8 @@ enum HUDKind: Equatable {
     }
 }
 
-/// Shows volume and brightness changes on the notch for a moment.
+/// Shows volume and brightness changes on the notch for a moment. Volume changes are reported
+/// by CoreAudio; brightness has no public notification, so it is polled while the screens are in use.
 final class HUDService: ObservableObject {
     @Published private(set) var visible: HUDKind?
     /// Counts the changes shown, so each one sends a wave even when the level stays at its end.
@@ -21,17 +22,22 @@ final class HUDService: ObservableObject {
 
     static let visibleSeconds: TimeInterval = 1.6
     static let brightnessPollInterval: TimeInterval = 0.3
+    private static let brightnessThreshold: Float = 0.03
 
     private let settings: AppSettings
+    private let screen: ScreenActivity
+    private let readBrightness: () -> Float?
     private let audio = SystemAudio()
     private var volumeFilter = ChangeFilter(threshold: 0.002)
     private var lastMuted: Bool?
-    private var brightnessFilter = ChangeFilter(threshold: 0.03)
+    private var brightnessFilter = ChangeFilter(threshold: HUDService.brightnessThreshold)
     private var brightnessTimer: Timer?
     private var hideWork: DispatchWorkItem?
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, screen: ScreenActivity, readBrightness: @escaping () -> Float? = DisplayBrightness.builtInBrightness) {
         self.settings = settings
+        self.screen = screen
+        self.readBrightness = readBrightness
     }
 
     func start() {
@@ -40,11 +46,8 @@ final class HUDService: ObservableObject {
         lastMuted = audio.isMuted
 
         guard DisplayBrightness.isAvailable else { return }
-        _ = brightnessFilter.feed(DisplayBrightness.builtInBrightness() ?? 0)
-        brightnessTimer = Timer.scheduledTimer(withTimeInterval: Self.brightnessPollInterval, repeats: true) { [weak self] _ in
-            self?.pollBrightness()
-        }
-        brightnessTimer?.tolerance = 0.1
+        setPolling(screen.isActive)
+        screen.onChange { [weak self] isActive in self?.setPolling(isActive) }
     }
 
     deinit { brightnessTimer?.invalidate() }
@@ -93,8 +96,23 @@ final class HUDService: ObservableObject {
         }
     }
 
-    private func pollBrightness() {
-        guard let level = DisplayBrightness.builtInBrightness(), brightnessFilter.feed(level) else { return }
+    /// Starting takes the level as it is, so a change made meanwhile (by the Mac or on the lock
+    /// screen) shows nothing.
+    func setPolling(_ active: Bool) {
+        brightnessTimer?.invalidate()
+        brightnessTimer = nil
+        guard active else { return }
+        brightnessFilter = ChangeFilter(threshold: Self.brightnessThreshold)
+        pollBrightness()
+        let timer = Timer.scheduledTimer(withTimeInterval: Self.brightnessPollInterval, repeats: true) { [weak self] _ in
+            self?.pollBrightness()
+        }
+        timer.tolerance = 0.1
+        brightnessTimer = timer
+    }
+
+    func pollBrightness() {
+        guard let level = readBrightness(), brightnessFilter.feed(level) else { return }
         show(.brightness(level))
     }
 

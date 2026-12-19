@@ -301,10 +301,7 @@ struct DevTabView: View {
                     Text(repo.label).font(.system(size: 12, weight: .bold)).lineLimit(1)
                     RepoBadges(repo: repo)
                 }
-                Text(repo.commitLine)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(1)
+                CommitLine(commit: repo.lastCommit)
             }
             Spacer(minLength: 6)
             if service.fetchFailed.contains(repo.url) {
@@ -365,10 +362,21 @@ struct RepoBadges: View {
     }
 }
 
-extension RepoSnapshot {
-    /// "Fix the login page · 4 days ago".
-    var commitLine: String {
-        guard let commit = lastCommit else { return "No commits yet" }
+/// "Fix the login page · 4 days ago", kept current once a minute like `RelativeTime`.
+struct CommitLine: View {
+    let commit: LastCommit?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
+            Text(text)
+                .font(.system(size: 10))
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+        }
+    }
+
+    private var text: String {
+        guard let commit else { return "No commits yet" }
         let when = commit.date.formatted(.relative(presentation: .named))
         return "\(commit.subject) · \(when)"
     }

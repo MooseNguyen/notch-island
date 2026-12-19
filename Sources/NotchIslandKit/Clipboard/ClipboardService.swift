@@ -1,49 +1,61 @@
 import AppKit
 import os
 
-/// Records clipboard history by polling the pasteboard's change count.
+/// Records clipboard history by polling the pasteboard's change count. The poll rests while
+/// the screens sleep or are locked; secrets have their own timer, so they still expire then.
 final class ClipboardService: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
     /// When false, copies are not recorded (for example while handling sensitive data).
     @Published var isRecording = true
 
     static let pollInterval: TimeInterval = 0.6
+    /// Enough for a card (60 points high) on a Retina display.
+    private static let thumbnailPixels = 320
 
     private let pasteboard: NSPasteboard
     private let activities: LiveActivityCenter
     private let settings: AppSettings
+    private let screen: ScreenActivity
     private let directory: URL
+    private let now: () -> Date
     private let imagesDirectory: URL
     private var history = ClipboardHistory()
     private var lastChangeCount: Int
-    private var timer: Timer?
-    private let imageCache = NSCache<NSString, NSImage>()
+    private var pollTimer: Timer?
+    private var expiryTimer: Timer?
+    /// The pinned entries in `pinnedFile`; nil until it is read or written.
+    private var savedPins: [ClipboardItem]?
+    private let thumbnails = NSCache<NSString, CGImage>()
     private let log = Logger(subsystem: "dev.notchisland.app", category: "clipboard")
 
     private var pinnedFile: URL { directory.appendingPathComponent("pinned.json") }
 
-    init(activities: LiveActivityCenter, settings: AppSettings, directory: URL = SupportDirectory.folder("clipboard"),
-         pasteboard: NSPasteboard = .general) {
+    init(activities: LiveActivityCenter, settings: AppSettings, screen: ScreenActivity = ScreenActivity(),
+         directory: URL = SupportDirectory.folder("clipboard"), pasteboard: NSPasteboard = .general, now: @escaping () -> Date = Date.init) {
         self.pasteboard = pasteboard
         self.activities = activities
         self.settings = settings
+        self.screen = screen
         self.directory = directory
+        self.now = now
         imagesDirectory = directory.appendingPathComponent("images", isDirectory: true)
         try? FileManager.default.createDirectory(at: imagesDirectory, withIntermediateDirectories: true)
         lastChangeCount = pasteboard.changeCount
-        imageCache.countLimit = 40
+        thumbnails.countLimit = ClipboardHistory.capacity
     }
 
     func start() {
         loadPinned()
         deleteOrphanedImages()
-        timer = Timer.scheduledTimer(withTimeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
-            self?.tick()
-        }
-        timer?.tolerance = 0.2
+        setPolling(screen.isActive)
+        screen.onChange { [weak self] isActive in self?.setPolling(isActive) }
+        screen.onWake { [weak self] in self?.catchUpWithExpiry() }
     }
 
-    deinit { timer?.invalidate() }
+    deinit {
+        pollTimer?.invalidate()
+        expiryTimer?.invalidate()
+    }
 
     // MARK: - Actions
 
@@ -54,7 +66,7 @@ final class ClipboardService: ObservableObject {
         case .text(let text):
             pasteboard.setString(text, forType: .string)
         case .image:
-            guard let image = image(for: item) else { return }
+            guard let file = imageFile(for: item), let image = NSImage(contentsOf: file) else { return }
             pasteboard.writeObjects([image])
         }
         lastChangeCount = pasteboard.changeCount
@@ -125,22 +137,36 @@ final class ClipboardService: ObservableObject {
         commit()
     }
 
-    func image(for item: ClipboardItem) -> NSImage? {
-        guard case .image(let fileName) = item.content else { return nil }
-        if let cached = imageCache.object(forKey: fileName as NSString) { return cached }
-        guard let image = NSImage(contentsOf: imagesDirectory.appendingPathComponent(fileName)) else { return nil }
-        imageCache.setObject(image, forKey: fileName as NSString)
-        return image
+    /// The small copy of an image entry shown on its card; `imageFile(for:)` has the original.
+    func thumbnail(for item: ClipboardItem) -> CGImage? {
+        guard let file = imageFile(for: item) else { return nil }
+        let key = file.lastPathComponent as NSString
+        if let cached = thumbnails.object(forKey: key) { return cached }
+        guard let thumbnail = ClipboardImage.thumbnail(of: file, maxPixels: Self.thumbnailPixels) else { return nil }
+        thumbnails.setObject(thumbnail, forKey: key)
+        return thumbnail
     }
 
     // MARK: - Polling
 
-    private func tick() {
-        let expired = history.expire(now: Date())
-        if !expired.isEmpty {
-            deleteFiles(of: expired)
-            commit()
+    var isPolling: Bool { pollTimer != nil }
+
+    /// Starting looks once right away, for what was copied meanwhile.
+    private func setPolling(_ active: Bool) {
+        pollTimer?.invalidate()
+        pollTimer = nil
+        guard active else { return }
+        // Nothing is read while a secret that has had its time is still there.
+        expireSecrets()
+        readPasteboard()
+        let timer = Timer.scheduledTimer(withTimeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
+            self?.readPasteboard()
         }
+        timer.tolerance = 0.2
+        pollTimer = timer
+    }
+
+    private func readPasteboard() {
         let changeCount = pasteboard.changeCount
         guard changeCount != lastChangeCount else { return }
         lastChangeCount = changeCount
@@ -178,7 +204,8 @@ final class ClipboardService: ObservableObject {
         return ClipboardItem(content: .text(text), date: Date(), sensitive: ClipboardClassifier.isSensitive(text))
     }
 
-    /// Encodes and saves a copied image in the background, then adds it to the history.
+    /// Encodes and saves a copied image in the background, then adds it to the history. Its
+    /// thumbnail is made there too, so opening the Clipboard tab doesn't wait for it.
     private func storeImage(_ data: Data, copiedAt date: Date) {
         let file = imagesDirectory.appendingPathComponent(UUID().uuidString + ".png")
         let log = log
@@ -190,7 +217,9 @@ final class ClipboardService: ObservableObject {
                 log.error("Could not store clipboard image: \(error.localizedDescription, privacy: .public)")
                 return
             }
+            let thumbnail = ClipboardImage.thumbnail(of: file, maxPixels: Self.thumbnailPixels)
             DispatchQueue.main.async {
+                if let thumbnail { self?.thumbnails.setObject(thumbnail, forKey: file.lastPathComponent as NSString) }
                 self?.record(ClipboardItem(content: .image(fileName: file.lastPathComponent), date: date))
             }
         }
@@ -207,19 +236,60 @@ final class ClipboardService: ObservableObject {
         activities.post(.capture(kind), duration: kind.displaySeconds)
     }
 
+    // MARK: - Secrets
+
+    /// When the next secret goes; nil without one.
+    var secretExpiry: Date? { expiryTimer?.fireDate }
+
+    private func expireSecrets() {
+        let expired = history.expire(now: now())
+        guard !expired.isEmpty else { return }
+        deleteFiles(of: expired)
+        commit()
+    }
+
+    /// Timers stand still while the Mac sleeps, so the time left is worked out again on wake.
+    private func catchUpWithExpiry() {
+        expiryTimer?.invalidate()
+        expiryTimer = nil
+        expireSecrets()
+        scheduleExpiry()
+    }
+
+    private func scheduleExpiry() {
+        let next = history.nextExpiry
+        guard next != secretExpiry else { return }
+        expiryTimer?.invalidate()
+        expiryTimer = nil
+        guard let next else { return }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.expiryTimer = nil
+            self.expireSecrets()
+            // Still there when the clock was set back meanwhile: wait for the new time.
+            self.scheduleExpiry()
+        }
+        // Also while a menu is open or something is being dragged.
+        RunLoop.main.add(timer, forMode: .common)
+        expiryTimer = timer
+    }
+
     // MARK: - Persistence
 
     private func commit() {
         items = history.items
+        scheduleExpiry()
         savePinned()
     }
 
     /// Only pinned, non-sensitive entries survive a restart; the rest stays in memory.
     private func savePinned() {
         let pinned = ClipboardHistory.persistable(history.items)
+        guard pinned != savedPins else { return }
         do {
             let data = try JSONEncoder().encode(pinned)
             try data.write(to: pinnedFile, options: [.atomic, .completeFileProtection])
+            savedPins = pinned
         } catch {
             log.error("Could not save pinned clipboard items: \(error.localizedDescription, privacy: .public)")
         }
@@ -233,7 +303,8 @@ final class ClipboardService: ObservableObject {
             let pinned = ClipboardHistory.persistable(stored)
             history = ClipboardHistory(items: pinned)
             items = history.items
-            if pinned.count != stored.count { savePinned() }
+            savedPins = stored
+            savePinned()
         } catch {
             log.error("Ignoring unreadable pinned clipboard file: \(error.localizedDescription, privacy: .public)")
         }
@@ -250,7 +321,7 @@ final class ClipboardService: ObservableObject {
     private func deleteFiles(of removed: [ClipboardItem]) {
         for item in removed {
             guard case .image(let fileName) = item.content else { continue }
-            imageCache.removeObject(forKey: fileName as NSString)
+            thumbnails.removeObject(forKey: fileName as NSString)
             try? FileManager.default.removeItem(at: imagesDirectory.appendingPathComponent(fileName))
         }
     }

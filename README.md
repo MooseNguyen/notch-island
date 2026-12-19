@@ -234,16 +234,22 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - **One fixed-size transparent panel.** The panel never resizes; the notch shape animates
   inside it. While closed it ignores mouse events so the menu bar underneath stays
   clickable; pointer tracking runs through global event monitors.
-- **Cheap when idle.** Brightness is polled every 0.3 s (one private call); downloads use a
-  file-system event source and only poll while a partial file exists; CPU, memory and network
-  sampling runs only while the Island tab is visible; the eyes follow the pointer
-  (in quarter-point steps) and blink with Core Animation, without redrawing the face. Looping motions (the sleeping face, the
-  nod to music, the Now Playing bars, the volume/brightness wave, the icon of a running build) run in Core Animation at 15–60 frames a second, so they
-  cost the app nothing per frame; a SwiftUI `repeatForever` animation re-laid out the whole
-  notch on every frame (about 7 % CPU, and much more in WindowServer, while the face slept).
+- **Cheap when idle.** Brightness is polled every 0.3 s (one private call) and the clipboard's
+  change count every 0.6 s; both rest while the screens sleep or are locked (`ScreenActivity`),
+  as CI does. Downloads use a file-system event source and only poll while a partial file
+  exists; CPU, memory and network sampling runs only while the Island tab is visible; a missing
+  Accessibility permission is looked for every 2 s for a minute, then every 30 s. Readings are
+  published only when they change, so an unchanged one redraws nothing. The eyes follow the
+  pointer (in quarter-point steps), glance and blink with Core Animation, without redrawing the
+  face (`FaceLife`). Looping motions (the sleeping face, the nod to music, the Now Playing bars,
+  the volume/brightness wave, the icon of a running build) run in Core Animation at 15–60 frames
+  a second, so they cost the app nothing per frame; a SwiftUI `repeatForever` animation re-laid
+  out the whole notch on every frame (about 7 % CPU, and much more in WindowServer, while the
+  face slept). `scripts/measure.sh <pid>` reports CPU, idle wakeups and memory of a running copy;
+  use it before and after a change that adds a timer or a redraw.
 - **Secrets.** Pasteboard entries marked concealed/transient (password managers) are never
   read. Text that looks like a token, key, JWT or card number is masked in the list and
-  deleted after 60 s unless pinned.
+  deleted after 60 s unless pinned, also while the Mac is locked.
 
 ## Known limitations
 

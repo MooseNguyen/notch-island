@@ -1,6 +1,14 @@
 import AppKit
 import Combine
 
+/// How often to look for the Accessibility permission while it is missing; macOS sends no
+/// notification. Often at first, when someone may be in System Settings, then rarely.
+enum PermissionPolling {
+    static func interval(waitedFor seconds: TimeInterval) -> TimeInterval {
+        seconds < 60 ? 2 : 30
+    }
+}
+
 /// Takes the volume and brightness keys before macOS does, so its overlay never appears.
 /// It subscribes to system-defined events only: typed keys never reach it.
 final class MediaKeyInterceptor: ObservableObject {
@@ -10,8 +18,6 @@ final class MediaKeyInterceptor: ObservableObject {
 
     @Published private(set) var state: State = .off
 
-    /// How often to look for the permission while waiting for it; macOS sends no notification.
-    private static let permissionPollInterval: TimeInterval = 2
     private static let eventMask = CGEventMask(1) << CGEventMask(NSEvent.EventType.systemDefined.rawValue)
 
     private let handle: (MediaKeyEvent) -> Bool
@@ -19,6 +25,8 @@ final class MediaKeyInterceptor: ObservableObject {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var permissionTimer: Timer?
+    /// When the wait began, or was last hurried up (system uptime).
+    private var waitingSince: TimeInterval = 0
     private var settingsObserver: AnyCancellable?
 
     /// - Parameter handle: applies a press; false returns the key to macOS.
@@ -42,11 +50,20 @@ final class MediaKeyInterceptor: ObservableObject {
     func requestPermission() {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+        checkSoon()
     }
 
     func openSystemSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
         NSWorkspace.shared.open(url)
+        checkSoon()
+    }
+
+    /// The permission is likely to be given soon: look often again for a minute.
+    func checkSoon() {
+        guard state == .needsPermission else { return }
+        waitingSince = ProcessInfo.processInfo.systemUptime
+        scheduleCheck()
     }
 
     private func turnOn() {
@@ -68,12 +85,20 @@ final class MediaKeyInterceptor: ObservableObject {
     }
 
     private func waitForPermission() {
-        if state != .needsPermission { state = .needsPermission }
-        guard permissionTimer == nil else { return }
-        let timer = Timer.scheduledTimer(withTimeInterval: Self.permissionPollInterval, repeats: true) { [weak self] _ in
+        if state != .needsPermission {
+            state = .needsPermission
+            waitingSince = ProcessInfo.processInfo.systemUptime
+        }
+        scheduleCheck()
+    }
+
+    private func scheduleCheck() {
+        permissionTimer?.invalidate()
+        let interval = PermissionPolling.interval(waitedFor: ProcessInfo.processInfo.systemUptime - waitingSince)
+        let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self] _ in
             self?.turnOn()
         }
-        timer.tolerance = 0.5
+        timer.tolerance = interval / 4
         permissionTimer = timer
     }
 

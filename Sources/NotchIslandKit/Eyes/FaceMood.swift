@@ -12,22 +12,20 @@ enum FaceMood: Equatable {
     /// Moods that last while something is going on.
     case grooving, waiting
 
-    /// Without pointer movement for this long, the closed face dozes off.
-    static let sleepAfter: TimeInterval = 60
     /// A meeting this close makes the face look up.
     static let meetingAlertSeconds: TimeInterval = 120
 
     /// A capture beats everything, then the answer to what was just done in the notch, then
     /// other events, then the greeting on opening. Music, a paused timer and sleep show only on
     /// the closed notch: the open one goes back to its plain face.
-    static func resolve(isOpen: Bool, activity: LiveActivity?, idleSeconds: TimeInterval, reaction: FaceReaction? = nil) -> FaceMood {
+    static func resolve(isOpen: Bool, activity: LiveActivity?, rest: FaceRest = .awake, reaction: FaceReaction? = nil) -> FaceMood {
         if case .capture = activity, let activity { return self.reaction(to: activity) ?? .neutral }
         if let reaction, reaction.isAnswer { return reaction.mood }
         if let activity, let mood = self.reaction(to: activity) { return mood }
         if let reaction { return reaction.mood }
         if isOpen { return .neutral }
         if let activity, let ambient = ambient(for: activity) { return ambient }
-        return idleSeconds >= sleepAfter ? .sleepy : .neutral
+        return rest == .asleep ? .sleepy : .neutral
     }
 
     private static func reaction(to activity: LiveActivity) -> FaceMood? {

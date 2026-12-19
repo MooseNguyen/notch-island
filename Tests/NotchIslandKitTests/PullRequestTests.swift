@@ -146,6 +146,6 @@ struct PRActivityTests {
     }
 
     @Test func theFaceLooksUpAtAReviewRequest() {
-        #expect(FaceMood.resolve(isOpen: false, activity: .reviewRequested(repo: "a", count: 1), idleSeconds: 0) == .alert)
+        #expect(FaceMood.resolve(isOpen: false, activity: .reviewRequested(repo: "a", count: 1)) == .alert)
     }
 }

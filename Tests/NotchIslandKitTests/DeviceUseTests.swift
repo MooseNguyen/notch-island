@@ -87,6 +87,6 @@ struct DeviceUseActivityTests {
 
     @Test func isWideWithoutAFaceReaction() {
         #expect(LiveActivity.inUse(.camera).isWide)
-        #expect(FaceMood.resolve(isOpen: false, activity: .inUse(.camera), idleSeconds: 0) == .neutral)
+        #expect(FaceMood.resolve(isOpen: false, activity: .inUse(.camera)) == .neutral)
     }
 }

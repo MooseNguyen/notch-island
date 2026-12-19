@@ -3,19 +3,19 @@ import Testing
 
 struct FaceMoodTests {
     @Test func neutralByDefault() {
-        #expect(FaceMood.resolve(isOpen: false, activity: nil, idleSeconds: 5) == .neutral)
+        #expect(FaceMood.resolve(isOpen: false, activity: nil) == .neutral)
     }
 
     @Test func smilesOnlyForAMomentAfterOpening() {
-        #expect(FaceMood.resolve(isOpen: true, activity: nil, idleSeconds: 0, reaction: .greeting) == .happy)
-        #expect(FaceMood.resolve(isOpen: true, activity: nil, idleSeconds: 0) == .neutral)
+        #expect(FaceMood.resolve(isOpen: true, activity: nil, reaction: .greeting) == .happy)
+        #expect(FaceMood.resolve(isOpen: true, activity: nil) == .neutral)
     }
 
     @Test func answersWhatWasDoneUnlessSomethingWasCopied() {
         let charging = LiveActivity.power(charging: true, percent: 50)
-        #expect(FaceMood.resolve(isOpen: true, activity: charging, idleSeconds: 0, reaction: .removed) == .refusing)
-        #expect(FaceMood.resolve(isOpen: true, activity: charging, idleSeconds: 0, reaction: .greeting) == .charged)
-        #expect(FaceMood.resolve(isOpen: true, activity: .capture(.text), idleSeconds: 0, reaction: .removed) == .charged)
+        #expect(FaceMood.resolve(isOpen: true, activity: charging, reaction: .removed) == .refusing)
+        #expect(FaceMood.resolve(isOpen: true, activity: charging, reaction: .greeting) == .charged)
+        #expect(FaceMood.resolve(isOpen: true, activity: .capture(.text), reaction: .removed) == .charged)
     }
 
     @Test func aGlanceDoesNotCutAnAnswerShort() {
@@ -31,16 +31,15 @@ struct FaceMoodTests {
     }
 
     @Test func smilesAtACopyAndIsSurprisedByAScreenshotEvenWhenOpen() {
-        #expect(FaceMood.resolve(isOpen: true, activity: .capture(.text), idleSeconds: 0) == .charged)
-        #expect(FaceMood.resolve(isOpen: true, activity: .capture(.screenshot), idleSeconds: 0) == .surprised)
+        #expect(FaceMood.resolve(isOpen: true, activity: .capture(.text)) == .charged)
+        #expect(FaceMood.resolve(isOpen: true, activity: .capture(.screenshot)) == .surprised)
     }
 
     @Test func sleepyAfterAMinuteWithoutPointerMovement() {
-        #expect(FaceMood.resolve(isOpen: false, activity: nil, idleSeconds: 59) == .neutral)
-        #expect(FaceMood.resolve(isOpen: false, activity: nil, idleSeconds: 60) == .sleepy)
+        #expect(FaceMood.resolve(isOpen: false, activity: nil, rest: .asleep) == .sleepy)
     }
 
     @Test func openNotchNeverSleeps() {
-        #expect(FaceMood.resolve(isOpen: true, activity: nil, idleSeconds: 600) == .neutral)
+        #expect(FaceMood.resolve(isOpen: true, activity: nil, rest: .asleep) == .neutral)
     }
 }

@@ -3,11 +3,16 @@ import Carbon
 import Combine
 
 /// Keeps one notch per display (or just one, per Settings), rebuilt when displays change,
-/// and owns the toggle hotkey, which acts on the display under the pointer.
+/// and owns what they share: the pointer monitor, and the toggle hotkey, which acts on the
+/// display under the pointer.
 final class NotchDisplayManager {
     private let environment: AppEnvironment
     /// In display order; the first is the notched or primary display.
     private var controllers: [(display: CGDirectDisplayID, controller: NotchWindowController)] = []
+    /// One for all displays: each event goes to every notch.
+    private lazy var inputMonitor = InputMonitor { [weak self] event in
+        self?.controllers.forEach { $0.controller.handle(event) }
+    }
     private var hotKey: HotKey?
     private var screenObserver: NSObjectProtocol?
     private var settingObserver: AnyCancellable?
@@ -18,6 +23,7 @@ final class NotchDisplayManager {
 
     func start() {
         rebuild(allDisplays: environment.settings.showOnAllDisplays)
+        inputMonitor.start()
 
         hotKey = HotKey(keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey) { [weak self] in
             self?.toggle()

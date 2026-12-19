@@ -85,3 +85,12 @@ struct LevelStepTests {
         #expect(LevelStep.next(from: 0, up: false, fine: true) == 0)
     }
 }
+
+struct PermissionPollingTests {
+    @Test func slowsDownAfterAMinute() {
+        #expect(PermissionPolling.interval(waitedFor: 0) == 2)
+        #expect(PermissionPolling.interval(waitedFor: 59) == 2)
+        #expect(PermissionPolling.interval(waitedFor: 60) == 30)
+        #expect(PermissionPolling.interval(waitedFor: 3600) == 30)
+    }
+}

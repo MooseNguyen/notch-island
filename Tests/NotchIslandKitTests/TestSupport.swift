@@ -1,6 +1,7 @@
 // Foundation helpers live in their own file: importing Foundation next to Testing needs a
 // cross-import overlay that the Command Line Tools toolchain does not ship.
 import AppKit
+import Combine
 import Foundation
 @testable import NotchIslandKit
 
@@ -278,6 +279,14 @@ func renderText(_ text: String) -> CGImage {
     return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)!
 }
 
+func solidImage(width: Int, height: Int) -> CGImage {
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.setFillColor(NSColor.red.cgColor)
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    return context.makeImage()!
+}
+
 func writePNG(_ image: CGImage, named name: String, in directory: URL) -> URL {
     let url = directory.appendingPathComponent(name)
     let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
@@ -307,4 +316,18 @@ func pasteboardTypes(_ pasteboard: NSPasteboard) -> [String] {
 
 func githubURL(_ run: Int) -> URL {
     URL(string: "https://github.com/o/r/actions/runs/\(run)")!
+}
+
+/// How many times `object` announces a change while `work` runs.
+func countChanges<Object: ObservableObject>(of object: Object, during work: () -> Void) -> Int {
+    var count = 0
+    let observer = object.objectWillChange.sink { _ in count += 1 }
+    work()
+    observer.cancel()
+    return count
+}
+
+/// A clock the test sets.
+final class TestClock {
+    var now = Date()
 }

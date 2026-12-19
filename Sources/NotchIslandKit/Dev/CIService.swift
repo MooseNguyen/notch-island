@@ -19,6 +19,7 @@ final class CIService: ObservableObject {
 
     private let settings: AppSettings
     private let activities: LiveActivityCenter
+    private let screen: ScreenActivity
     private let queue = DispatchQueue(label: "dev.notchisland.ci", qos: .utility)
     private var viewers = ViewerCount()
     private var timer: Timer?
@@ -27,46 +28,23 @@ final class CIService: ObservableObject {
     private var runsByRepo: [String: [CIRun]] = [:]
     private var runWatch = CIRunWatch()
     private var reviewWatch = PRReviewWatch()
-    private var screensAsleep = false
-    private var locked = false
-    private var observers: [NSObjectProtocol] = []
     private var settingsObservers: [AnyCancellable] = []
     /// When every repository was last asked; between full looks only building ones are.
     private var lastFullLook = Date.distantPast
     /// The GitHub repository of each folder, read once. Touched only on `queue`.
     private var remotes: [URL: GitHubRepo?] = [:]
 
-    init(settings: AppSettings, activities: LiveActivityCenter) {
+    init(settings: AppSettings, activities: LiveActivityCenter, screen: ScreenActivity) {
         self.settings = settings
         self.activities = activities
+        self.screen = screen
     }
 
-    deinit {
-        timer?.invalidate()
-        observers.forEach {
-            NSWorkspace.shared.notificationCenter.removeObserver($0)
-            DistributedNotificationCenter.default().removeObserver($0)
-        }
-    }
+    deinit { timer?.invalidate() }
 
     /// Starts watching in the background (if the setting is on) and follows sleep and lock.
     func start() {
-        let workspace = NSWorkspace.shared.notificationCenter
-        let watch: (NotificationCenter, Notification.Name, @escaping (CIService) -> Void) -> NSObjectProtocol = { center, name, change in
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                guard let self else { return }
-                change(self)
-                self.pollingConditionsChanged()
-            }
-        }
-        observers = [
-            watch(workspace, NSWorkspace.screensDidSleepNotification) { $0.screensAsleep = true },
-            watch(workspace, NSWorkspace.screensDidWakeNotification) { $0.screensAsleep = false },
-            watch(workspace, NSWorkspace.sessionDidResignActiveNotification) { $0.locked = true },
-            watch(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { $0.locked = false },
-            watch(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked")) { $0.locked = true },
-            watch(DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsUnlocked")) { $0.locked = false },
-        ]
+        screen.onChange { [weak self] _ in self?.pollingConditionsChanged() }
         settingsObservers = [
             settings.$ciWatchInBackground.dropFirst().sink { [weak self] watches in
                 DispatchQueue.main.async {
@@ -96,7 +74,7 @@ final class CIService: ObservableObject {
     }
 
     private var shouldPoll: Bool {
-        CIPolling.shouldPoll(watchInBackground: settings.ciWatchInBackground, visible: viewers.isActive, screensAsleep: screensAsleep || locked)
+        CIPolling.shouldPoll(watchInBackground: settings.ciWatchInBackground, visible: viewers.isActive, screensAsleep: !screen.isActive)
     }
 
     private func pollingConditionsChanged() {

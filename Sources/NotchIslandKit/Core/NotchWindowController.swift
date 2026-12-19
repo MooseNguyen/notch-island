@@ -4,12 +4,11 @@ import SwiftUI
 
 /// Owns one display's notch panel: positions it on that display, turns pointer events into
 /// open/close/tab actions, and keeps mouse pass-through in sync. `NotchDisplayManager` keeps
-/// one per display.
+/// one per display and passes it the events.
 final class NotchWindowController {
     private let model = NotchViewModel()
     private let environment: AppEnvironment
     private let panel: NotchPanel
-    private var inputMonitor: InputMonitor?
     private var pendingHover: DispatchWorkItem?
     private var swipe = SwipeAccumulator()
     private var eyesObserver: AnyCancellable?
@@ -37,9 +36,6 @@ final class NotchWindowController {
         layout()
         panel.orderFrontRegardless()
 
-        inputMonitor = InputMonitor { [weak self] event in self?.handle(event) }
-        inputMonitor?.start()
-
         eyesObserver = environment.settings.$eyesEnabled.sink { [weak self] enabled in
             self?.model.eyesEnabled = enabled
         }
@@ -57,8 +53,6 @@ final class NotchWindowController {
     /// The display went away or no longer gets a notch.
     func stop() {
         close()
-        inputMonitor?.stop()
-        inputMonitor = nil
         eyesObserver = nil
         hudObserver = nil
         panel.orderOut(nil)
@@ -93,7 +87,7 @@ final class NotchWindowController {
 
     // MARK: - Events
 
-    private func handle(_ event: NSEvent) {
+    func handle(_ event: NSEvent) {
         let location = NSEvent.mouseLocation
         let inside = hotZone().contains(location)
 

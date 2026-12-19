@@ -162,8 +162,8 @@ struct CIActivityTests {
     }
 
     @Test func theFaceCelebratesAPass() {
-        #expect(FaceMood.resolve(isOpen: false, activity: .ciPassed(repo: "a", count: 1), idleSeconds: 0) == .celebrating)
-        #expect(FaceMood.resolve(isOpen: true, activity: .ciPassed(repo: "a", count: 1), idleSeconds: 0) == .celebrating)
+        #expect(FaceMood.resolve(isOpen: false, activity: .ciPassed(repo: "a", count: 1)) == .celebrating)
+        #expect(FaceMood.resolve(isOpen: true, activity: .ciPassed(repo: "a", count: 1)) == .celebrating)
     }
 
     @Test func runningCountForTheClosedNotch() {
@@ -184,9 +184,9 @@ struct CIActivityTests {
     }
 
     @Test func theFaceIsUpsetWhenABuildFails() {
-        #expect(FaceMood.resolve(isOpen: false, activity: .ciFailed(repo: "a", count: 1), idleSeconds: 0) == .upset)
-        #expect(FaceMood.resolve(isOpen: true, activity: .ciFailed(repo: "a", count: 1), idleSeconds: 0) == .upset)
-        #expect(FaceMood.resolve(isOpen: false, activity: .ciRunning(count: 1), idleSeconds: 0) == .neutral)
+        #expect(FaceMood.resolve(isOpen: false, activity: .ciFailed(repo: "a", count: 1)) == .upset)
+        #expect(FaceMood.resolve(isOpen: true, activity: .ciFailed(repo: "a", count: 1)) == .upset)
+        #expect(FaceMood.resolve(isOpen: false, activity: .ciRunning(count: 1)) == .neutral)
     }
 
     @Test func anUpsetFaceShakesItsHead() {
