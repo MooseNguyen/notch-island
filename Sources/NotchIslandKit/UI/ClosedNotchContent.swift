@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The closed notch: a live activity in the wings, the eyes in a band below (with a running CI
-/// build beside them), then the volume or brightness strip while it shows.
+/// The closed notch: a live activity in the wings, the eyes in a band below (with running CI
+/// builds and Claude sessions beside them), then the volume or brightness strip while it shows.
 struct ClosedNotchContent: View {
     let model: NotchViewModel
     @ObservedObject private var activities: LiveActivityCenter
     private let hud: HUDService
+    private let agents: AgentService
     @ObservedObject private var nowPlaying: NowPlayingService
     @ObservedObject private var airDrop: AirDropSender
 
@@ -13,6 +14,7 @@ struct ClosedNotchContent: View {
         self.model = model
         _activities = ObservedObject(wrappedValue: environment.activities)
         hud = environment.hud
+        agents = environment.agents
         _nowPlaying = ObservedObject(wrappedValue: environment.nowPlaying)
         _airDrop = ObservedObject(wrappedValue: environment.airDrop)
     }
@@ -29,7 +31,7 @@ struct ClosedNotchContent: View {
         VStack(spacing: 0) {
             Group {
                 if let activity = wingActivity {
-                    ActivityWings(activity: activity, notchWidth: model.notchSize.width, wingWidth: wingWidth, artwork: ActivityArtwork.image(for: activity, nowPlaying: nowPlaying.artwork, sent: airDrop.sent?.preview))
+                    ActivityWings(activity: activity, captureID: activities.lastCapture?.id, notchWidth: model.notchSize.width, wingWidth: wingWidth, artwork: ActivityArtwork.image(for: activity, nowPlaying: nowPlaying.artwork, sent: airDrop.sent?.preview))
                 } else {
                     Color.clear
                 }
@@ -39,12 +41,7 @@ struct ClosedNotchContent: View {
 
             if model.eyesEnabled {
                 IslandEyes(model: model, activity: activities.current)
-                    .overlay {
-                        if case .ciRunning(let count, let minutesLeft) = activities.current {
-                            CIRunningBand(count: count, minutesLeft: minutesLeft)
-                                .transition(.opacity)
-                        }
-                    }
+                    .overlay { RunningBand(builds: activities.runningBuilds, agents: agents) }
             }
 
             HUDBand(hud: hud, width: model.notchSize.width + 2 * wingWidth)

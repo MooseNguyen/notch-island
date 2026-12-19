@@ -1,0 +1,128 @@
+import Testing
+@testable import NotchIslandKit
+
+private func live(_ id: String, pid: Int32 = 1, status: String? = "idle", at milliseconds: Double = 0) -> LiveSessionRecord {
+    LiveSessionRecord(pid: pid, sessionId: "cli-" + id, hostSessionId: "local_" + id, cwd: "/Users/me/Dev/app", name: id, status: status, statusUpdatedAt: milliseconds)
+}
+
+private func chat(_ id: String, at milliseconds: Double = 0, archived: Bool? = false) -> StoredChatRecord {
+    StoredChatRecord(sessionId: "local_" + id, title: id, cwd: "/Users/me/Dev/app", lastActivityAt: milliseconds, isArchived: archived)
+}
+
+struct AgentSessionParsingTests {
+    @Test func readsABusySession() {
+        let json = #"{"pid":42,"sessionId":"c3","hostSessionId":"local_62f3-ab","cwd":"/Users/me/Dev/app/.claude/worktrees/fix-1","name":"Fix it","status":"busy","statusUpdatedAt":5000,"somethingNew":[1]}"#
+        let session = LiveSessionRecord.parse(utf8(json))?.session
+        #expect(session == AgentSession(id: "local_62f3-ab", title: "Fix it", project: "app", isRunning: true, since: unixDate(5), link: url("claude://code/continue?session=local_62f3-ab")))
+    }
+
+    @Test func missingFieldsStillGiveARow() {
+        let session = LiveSessionRecord.parse(utf8(#"{"pid":42,"sessionId":"c3","cwd":"/Users/me/Dev/app"}"#))?.session
+        #expect(session?.title == "app")
+        #expect(session?.isRunning == false)
+        #expect(session?.link == nil)
+    }
+
+    @Test func unusableFilesAreSkipped() {
+        #expect(LiveSessionRecord.parse(garbageData()) == nil)
+        #expect(LiveSessionRecord.parse(utf8(#"{"sessionId":"c3"}"#)) == nil)
+        #expect(LiveSessionRecord.parse(utf8(#"{"pid":0,"sessionId":"c3"}"#)) == nil)
+        #expect(StoredChatRecord.parse(utf8("{}")) == nil)
+    }
+
+    @Test func onlyTheAppsOwnIdsBecomeLinks() {
+        #expect(ClaudeLink.chat("local_../new?q=hi") == nil)
+        #expect(ClaudeLink.chat("new") == nil)
+        #expect(ClaudeLink.chat("local_a\n") == nil)
+    }
+}
+
+struct AgentListTests {
+    @Test func runningComesFirstLongestOnTop() {
+        let sessions = AgentLists.live([live("old-idle", at: 1), live("late", status: "busy", at: 9), live("idle", at: 5), live("early", status: "busy", at: 3)])
+        #expect(sessions.map(\.title) == ["early", "late", "idle", "old-idle"])
+    }
+
+    @Test func aChatWithTwoProcessesShowsItsNewestStatus() {
+        let sessions = AgentLists.live([live("a", pid: 1, status: "busy", at: 1), live("a", pid: 2, at: 2)])
+        #expect(sessions.map(\.isRunning) == [false])
+    }
+
+    @Test func recentLeavesOutOpenAndArchivedChats() {
+        let recent = AgentLists.recent([chat("a", at: 1), chat("b", at: 3), chat("c", archived: true), chat("d", at: 2, archived: nil)], live: AgentLists.live([live("a")]))
+        #expect(recent.map(\.title) == ["b", "d"])
+    }
+
+    @Test func recentIsCapped() {
+        let many = (0..<30).map { chat(String($0), at: Double($0)) }
+        #expect(AgentLists.recent(many, live: []).count == AgentLists.recentLimit)
+    }
+}
+
+struct AgentFileTests {
+    @Test func readsOnlyLiveJSONFiles() {
+        let folder = makeTemporaryDirectory()
+        defer { deleteFile(folder) }
+        writeText(#"{"pid":1,"sessionId":"a","status":"busy"}"#, to: folder.appendingPathComponent("1.json"))
+        writeText(#"{"pid":2,"sessionId":"b","status":"busy"}"#, to: folder.appendingPathComponent("2.json"))
+        writeText(#"{"pid":3,"sessionId":"c"}"#, to: folder.appendingPathComponent("3.key"))
+        writeText("not json", to: folder.appendingPathComponent("4.json"))
+        let result = LiveSessionReader(folder: folder, isAlive: { $0.pid != 2 }).read()
+        #expect(result.records.map(\.sessionId) == ["a"])
+        #expect(!result.isUnreadable)
+    }
+
+    @Test func aChangedFormatIsReportedButAnEmptyFolderIsNot() {
+        let folder = makeTemporaryDirectory()
+        defer { deleteFile(folder) }
+        #expect(LiveSessionReader(folder: folder).read() == .init())
+        writeText(#"{"process":1}"#, to: folder.appendingPathComponent("1.json"))
+        #expect(LiveSessionReader(folder: folder).read().isUnreadable)
+    }
+
+    @Test func aReusedProcessNumberIsNotTheSession() {
+        let own = ownProcessID()
+        var record = LiveSessionRecord(pid: own, sessionId: "a")
+        #expect(AgentProcess.isAlive(record))
+        record.startedAt = 1000
+        #expect(!AgentProcess.isAlive(record))
+        #expect(!AgentProcess.isAlive(LiveSessionRecord(pid: .max, sessionId: "a")))
+    }
+
+    @Test func storedChatsAreReadAgainAfterAChange() {
+        let root = makeTemporaryDirectory()
+        defer { deleteFile(root) }
+        makeFolder(named: "account", in: root)
+        let account = root.appendingPathComponent("account")
+        makeFolder(named: "org", in: account)
+        let org = account.appendingPathComponent("org")
+        let file = org.appendingPathComponent("local_a.json")
+        writeText(#"{"sessionId":"local_a","title":"Old"}"#, to: file)
+        writeText(#"{"sessionId":"local_b"}"#, to: org.appendingPathComponent("deleted_b.json"))
+        let reader = StoredChatReader(folder: root)
+        #expect(reader.read().map(\.title) == ["Old"])
+        writeText(#"{"sessionId":"local_a","title":"New"}"#, to: file)
+        #expect(reader.read().map(\.title) == ["New"])
+    }
+}
+
+struct RunningBandTests {
+    @Test func buildsKeepShowingBehindAMoreImportantActivity() {
+        let activities = LiveActivityCenter()
+        activities.post(.ciRunning(count: 2))
+        activities.post(.pomodoro(isFocus: true, remaining: 60))
+        #expect(activities.current == .pomodoro(isFocus: true, remaining: 60))
+        #expect(activities.runningBuilds == 2)
+        activities.clear(kindOf: .ciRunning(count: 0))
+        #expect(activities.runningBuilds == 0)
+    }
+
+    @Test func everyCaptureAnimatesEvenTheSameKindTwice() {
+        let activities = LiveActivityCenter()
+        activities.post(.capture(.text))
+        let first = activities.lastCapture
+        activities.post(.capture(.text))
+        #expect(activities.lastCapture?.kind == .text)
+        #expect(activities.lastCapture != first)
+    }
+}

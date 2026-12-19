@@ -35,6 +35,7 @@ struct NotchRootView: View {
                 ClosedNotchContent(model: model, environment: environment)
                     .padding(.horizontal, ear)
                     .transition(.opacity)
+                CaptureLight(activities: environment.activities, rim: NotchShape(earRadius: ear, bottomRadius: bottomRadius, closed: false))
             }
         }
         .frame(width: model.shapeSize(earRadius: ear).width, height: model.shapeSize(earRadius: ear).height)

@@ -13,8 +13,13 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   when focus ends, a squint when the break ends, droopy when a battery is low, green while
   charging, wide eyes a couple of minutes before a meeting, a nod while music plays, a
   sideways look while the timer is paused, a red head shake when a CI build fails and a hop
-  when one passes. A running build sits beside the face, level with it, so the notch stays
-  narrow; with the face turned off it uses the wings.
+  when one passes. Beside the face, level with it so the notch stays narrow, sit the working
+  Claude Code sessions (a turning orange star, on the left) and the running builds (turning
+  yellow arrows, on the right), each with how many there are. The sessions can be turned off
+  in Settings ("Show running agents beside the eyes"). With the face turned off, builds use
+  the wings and sessions aren't shown.
+  Copying runs a green light around the edge of the notch; a screenshot flashes it and runs
+  a blue one (with Reduce Motion on, the edge only lights up).
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
   centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
@@ -72,14 +77,18 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     repositories only refresh while the tab is open. The Island's Dev card also shows the
     latest CI run.
   - CI in the background ("Watch CI in the background" in Settings, on by default): the
-    closed notch shows a hammer while a build runs, with the count when there are several (or,
-    for a single one, about how many minutes it has left: `~2m`), warns when one fails, cheers briefly when one passes (a
+    closed notch shows how many builds are running (with the face turned off, about how many
+    minutes a single one has left: `~2m`), warns when one fails, cheers briefly when one passes (a
     failure at the same moment wins) and tells you when someone asks for your review. Pull
     requests are read with every full look (one extra `gh` call). It asks GitHub
     every 2 minutes, every 20 s for repositories with a build going, every 30 s while a CI
     card is open, and never while the screens sleep or are locked. Results and review
     requests that were already there at launch, or in a repository just added, are not
     announced.
+  - Agents: the Claude Code sessions open on this Mac, from the Claude app or a terminal
+    (running ones first, with how long they have been at it), and the Claude app's 20 most
+    recent chats that aren't archived. Click one to open it in the Claude app; sessions started in a
+    terminal are only listed. Chats on claude.ai and cloud sessions are not shown.
 - Every display gets its own notch (turn off "Show the notch on every display" in Settings
   to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under
   the pointer.
@@ -261,6 +270,14 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - Only repositories directly inside the Dev folders are listed: the 8 most recently changed
   across all of them, so adding folders doesn't add `git` or `gh` calls. Two repositories
   with the same name show their parent folder ("api · Work").
+- The Agents tab reads files Claude keeps for itself: `~/.claude/sessions/*.json` (one per
+  open session: process, folder, title, busy or idle) and the chat list in
+  `~/Library/Application Support/Claude/claude-code-sessions`. Only titles, folders, times and
+  status are kept; conversations and the key files next to the sessions are never opened. The
+  format is undocumented, so a Claude update can break it; the tab then says it couldn't read
+  the sessions. Nothing is polled: FSEvents reports changed sessions and the kernel reports a
+  session whose process ended. The chat files are large, so they are read only while the tab
+  is open, and again only when one changed.
 - The CI card reads runs through `gh` (looked up in `/opt/homebrew/bin` and `/usr/local/bin`),
   so the app never stores a GitHub token. Only repositories whose `origin` is on github.com
   are shown. If every request fails it can't tell being offline from being signed out, so it

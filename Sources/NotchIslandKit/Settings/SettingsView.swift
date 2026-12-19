@@ -96,6 +96,13 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Agents") {
+                Toggle("Show running agents beside the eyes", isOn: $settings.agentsBesideEyes)
+                Text("A turning star on the closed notch while a Claude Code session on this Mac is working.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("World Clock") {
                 ForEach(settings.worldClocks, id: \.self) { zone in
                     HStack {
