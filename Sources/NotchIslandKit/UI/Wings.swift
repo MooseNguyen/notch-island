@@ -91,6 +91,10 @@ struct ActivityWings: View {
             Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(.green)
                 .symbolEffect(.bounce, value: activity)
+        case .commandDone:
+            Image(systemName: "terminal.fill")
+                .foregroundStyle(.cyan)
+                .symbolEffect(.bounce, value: activity)
         case .ciRunning:
             CIRunningIcon()
         case .nowPlaying:
@@ -191,6 +195,21 @@ struct ActivityWings: View {
             Text(count > 1 ? "\(count) done" : "Done")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.green)
+        case .commandDone(let program, let duration, let count):
+            Group {
+                if count > 1 {
+                    Text("\(count) done")
+                } else {
+                    HStack(spacing: 0) {
+                        Text(verbatim: program).truncationMode(.tail)
+                        // A long name gives way to the time.
+                        Text(verbatim: " · " + WingFormat.duration(duration)).monospacedDigit().fixedSize()
+                    }
+                }
+            }
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(.cyan)
+            .padding(.trailing, 6)
         case .ciRunning(let count, let minutesLeft):
             CIRunningLabel(count: count, minutesLeft: minutesLeft)
         case .nowPlaying(let isPlaying):
@@ -248,6 +267,12 @@ enum WingFormat {
     static func clock(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds.rounded(.up)))
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    /// How long something took: "2:10", or "2h 5m" from an hour on.
+    static func duration(_ seconds: TimeInterval) -> String {
+        let whole = Int(seconds)
+        return whole < 3600 ? clock(TimeInterval(whole)) : TerminalJob.age(whole)
     }
 
     /// "5m", or "now" once it has started.

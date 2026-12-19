@@ -33,7 +33,7 @@ enum FaceMood: Equatable {
         case .capture(.screenshot): return .surprised
         // Smiling eyes, in the green every copy has.
         case .capture: return .charged
-        case .shared, .downloaded: return .wink
+        case .shared, .downloaded, .commandDone: return .wink
         case .timerAlert(.focusEnded): return .celebrating
         case .timerAlert(.breakEnded): return .determined
         case .batteryAlert(.macFull): return .charged

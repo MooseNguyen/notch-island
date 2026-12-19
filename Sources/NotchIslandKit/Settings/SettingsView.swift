@@ -104,6 +104,10 @@ struct SettingsView: View {
                 Text("Shows running builds on the closed notch and warns when one fails. Needs the GitHub CLI (gh).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle("Tell when a terminal command finishes", isOn: $settings.commandAlerts)
+                Text("For commands that ran 30 seconds or more, while their terminal isn't in front.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Agents") {

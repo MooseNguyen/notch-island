@@ -331,3 +331,12 @@ func countChanges<Object: ObservableObject>(of object: Object, during work: () -
 final class TestClock {
     var now = Date()
 }
+
+/// Starts a process that runs until it is terminated.
+func startSleeper() throws -> Process {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    process.arguments = ["60"]
+    try process.run()
+    return process
+}
