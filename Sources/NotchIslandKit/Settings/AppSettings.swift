@@ -63,7 +63,10 @@ final class AppSettings: ObservableObject {
             // Tabs added since the list was saved show up once; after that the user decides.
             let known = defaults.stringArray(forKey: Key.knownTabs).map(DockTab.decodeKnown) ?? DockTab.legacyTabs
             let wanted = Set(DockTab.decodeKnown(raw) + DockTab.allCases.filter { !known.contains($0) })
-            enabledTabs = DockTab.allCases.filter(wanted.contains)
+            let tabs = DockTab.allCases.filter(wanted.contains)
+            enabledTabs = tabs
+            // They are known from now on, so without saving them they would be gone next launch.
+            defaults.set(tabs.map(\.rawValue), forKey: Key.enabledTabs)
         } else {
             enabledTabs = DockTab.allCases
         }

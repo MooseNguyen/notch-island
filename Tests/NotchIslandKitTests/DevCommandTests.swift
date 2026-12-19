@@ -84,6 +84,8 @@ struct NewTabTests {
         defaults.set(["island", "timer"], forKey: "enabledTabs")
         let settings = AppSettings(defaults: defaults)
         #expect(settings.enabledTabs == [.island, .music, .dev, .agents, .timer])
+        // Still there on the next launch, without the user touching the list.
+        #expect(AppSettings(defaults: defaults).enabledTabs == [.island, .music, .dev, .agents, .timer])
         // Turned off later, it stays off.
         settings.enabledTabs = [.island, .timer]
         #expect(AppSettings(defaults: defaults).enabledTabs == [.island, .timer])
