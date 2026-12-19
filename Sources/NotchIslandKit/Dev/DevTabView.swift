@@ -6,7 +6,7 @@ struct DevTabView: View {
     @ObservedObject var service: DevService
     let ci: CIService
     @State private var section = Section.terminals
-    @State private var showsAppPorts = false
+    @State private var showsAppPorts = true
     @Environment(\.react) private var react
 
     private enum Section: CaseIterable {

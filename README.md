@@ -74,7 +74,7 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     unpin any of them from the **All Shortcuts** menu.
   - Dev: on the right, dev servers (listening TCP ports: click to open `localhost:PORT`; Stop
     asks for a second click, then sends SIGTERM to your own processes; ports of macOS and
-    installed apps are folded away) and running Docker containers. On the left, the commands
+    installed apps are listed below, and can be folded away) and running Docker containers. On the left, the commands
     running in your terminals (folder, app and how long; click to show the app) and the git repositories in one or more
     folders (default `~/Dev`; add or remove folders in Settings): branch (green, yellow with commits to
     pull as of the last fetch or pull, red with files in conflict), changed files, commits to push/pull, last
