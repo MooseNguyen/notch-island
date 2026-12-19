@@ -11,11 +11,12 @@ extension CaptureKind {
     }
 }
 
-/// Each capture runs a light around the edge of the closed notch; a screenshot flashes it first,
-/// like a camera. Nothing is drawn or animated in between.
+/// Each capture runs a light around the edge of the notch; a screenshot flashes it first, like a
+/// camera, while it is closed. Nothing is drawn or animated in between.
 struct CaptureLight: View {
     @ObservedObject var activities: LiveActivityCenter
     let rim: NotchShape
+    let allowsFlash: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct Light {
@@ -27,7 +28,7 @@ struct CaptureLight: View {
     var body: some View {
         let kind = activities.lastCapture?.kind ?? .text
         let traces = !reduceMotion
-        let flashes = !reduceMotion && kind == .screenshot
+        let flashes = allowsFlash && !reduceMotion && kind == .screenshot
         Color.clear
             .keyframeAnimator(initialValue: Light(), trigger: activities.lastCapture?.id) { view, light in
                 view.overlay {
