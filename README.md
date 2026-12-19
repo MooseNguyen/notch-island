@@ -17,7 +17,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   narrow; with the face turned off it uses the wings.
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
-  centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs:
+  centred tab bar, then the tab. Two-finger swipe left/right anywhere switches tabs
+  (choose which tabs show, and their order, in Settings → Tabs):
   - Island (five small cards on top; a wide Dev card and two more below): battery and battery health with up to three connected
     Bluetooth devices and their batteries (left/right/case for earbuds), a mirror (your
     camera, flipped; it turns on only when you click Show Camera and off when you click it

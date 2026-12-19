@@ -4,6 +4,7 @@ import Foundation
 final class AppSettings: ObservableObject {
     private enum Key {
         static let enabledTabs = "enabledTabs"
+        static let tabOrder = "tabOrder"
         static let openOnHover = "openOnHover"
         static let eyesEnabled = "eyesEnabled"
         static let focusMinutes = "focusMinutes"
@@ -29,6 +30,13 @@ final class AppSettings: ObservableObject {
     private let defaults: UserDefaults
 
     @Published var enabledTabs: [DockTab] { didSet { defaults.set(enabledTabs.map(\.rawValue), forKey: Key.enabledTabs) } }
+    /// Every tab in the user's order, so a tab that is switched off keeps its place.
+    @Published var tabOrder: [DockTab] {
+        didSet {
+            defaults.set(tabOrder.map(\.rawValue), forKey: Key.tabOrder)
+            enabledTabs = tabOrder.filter(enabledTabs.contains)
+        }
+    }
     @Published var openOnHover: Bool { didSet { defaults.set(openOnHover, forKey: Key.openOnHover) } }
     @Published var eyesEnabled: Bool { didSet { defaults.set(eyesEnabled, forKey: Key.eyesEnabled) } }
     @Published var focusMinutes: Int { didSet { defaults.set(focusMinutes, forKey: Key.focusMinutes) } }
@@ -56,13 +64,15 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        let order = DockTab.completeOrder(DockTab.decodeKnown(defaults.stringArray(forKey: Key.tabOrder) ?? []))
+        tabOrder = order
         if let raw = defaults.stringArray(forKey: Key.enabledTabs) {
             // Tabs added since the list was saved show up once; after that the user decides.
             let known = defaults.stringArray(forKey: Key.knownTabs).map(DockTab.decodeKnown) ?? DockTab.legacyTabs
             let wanted = Set(DockTab.decodeKnown(raw) + DockTab.allCases.filter { !known.contains($0) })
-            enabledTabs = DockTab.allCases.filter(wanted.contains)
+            enabledTabs = order.filter(wanted.contains)
         } else {
-            enabledTabs = DockTab.allCases
+            enabledTabs = order
         }
         defaults.set(DockTab.allCases.map(\.rawValue), forKey: Key.knownTabs)
         openOnHover = defaults.object(forKey: Key.openOnHover) as? Bool ?? true
