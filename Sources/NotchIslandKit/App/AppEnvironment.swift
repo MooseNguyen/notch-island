@@ -58,7 +58,7 @@ final class AppEnvironment {
     init(settings: AppSettings = AppSettings()) {
         self.settings = settings
         power = PowerService(activities: activities)
-        hud = HUDService(settings: settings)
+        hud = HUDService(settings: settings, screen: screen)
         mediaKeys = MediaKeyInterceptor(handle: hud.handle)
         clipboard = ClipboardService(activities: activities, settings: settings, screen: screen)
         pomodoro = PomodoroService(settings: settings, activities: activities)
