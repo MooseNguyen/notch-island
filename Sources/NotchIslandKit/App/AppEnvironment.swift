@@ -60,7 +60,7 @@ final class AppEnvironment {
         power = PowerService(activities: activities)
         hud = HUDService(settings: settings)
         mediaKeys = MediaKeyInterceptor(handle: hud.handle)
-        clipboard = ClipboardService(activities: activities, settings: settings)
+        clipboard = ClipboardService(activities: activities, settings: settings, screen: screen)
         pomodoro = PomodoroService(settings: settings, activities: activities)
         calendar = CalendarService(activities: activities)
         downloads = DownloadWatcher(activities: activities)

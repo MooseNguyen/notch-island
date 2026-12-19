@@ -109,9 +109,15 @@ struct ClipboardHistory {
         return dropped
     }
 
+    /// When the next unpinned secret has to go; nil without one.
+    var nextExpiry: Date? {
+        items.filter { $0.sensitive && !$0.pinned }.map(\.date).min()?.addingTimeInterval(Self.sensitiveLifetime)
+    }
+
+    /// Removes unpinned secrets that have had their time and returns them.
     @discardableResult
     mutating func expire(now: Date) -> [ClipboardItem] {
-        let expired = items.filter { $0.sensitive && !$0.pinned && now.timeIntervalSince($0.date) > Self.sensitiveLifetime }
+        let expired = items.filter { $0.sensitive && !$0.pinned && now.timeIntervalSince($0.date) >= Self.sensitiveLifetime }
         items.removeAll { item in expired.contains { $0.id == item.id } }
         return expired
     }

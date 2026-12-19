@@ -1,7 +1,8 @@
 import AppKit
 import os
 
-/// Records clipboard history by polling the pasteboard's change count.
+/// Records clipboard history by polling the pasteboard's change count. The poll rests while
+/// the screens sleep or are locked; secrets have their own timer, so they still expire then.
 final class ClipboardService: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
     /// When false, copies are not recorded (for example while handling sensitive data).
@@ -12,21 +13,26 @@ final class ClipboardService: ObservableObject {
     private let pasteboard: NSPasteboard
     private let activities: LiveActivityCenter
     private let settings: AppSettings
+    private let screen: ScreenActivity
     private let directory: URL
     private let imagesDirectory: URL
     private var history = ClipboardHistory()
     private var lastChangeCount: Int
-    private var timer: Timer?
+    private var pollTimer: Timer?
+    private var expiryTimer: Timer?
+    /// The pinned entries in `pinnedFile`; nil until it is read or written.
+    private var savedPins: [ClipboardItem]?
     private let imageCache = NSCache<NSString, NSImage>()
     private let log = Logger(subsystem: "dev.notchisland.app", category: "clipboard")
 
     private var pinnedFile: URL { directory.appendingPathComponent("pinned.json") }
 
-    init(activities: LiveActivityCenter, settings: AppSettings, directory: URL = SupportDirectory.folder("clipboard"),
-         pasteboard: NSPasteboard = .general) {
+    init(activities: LiveActivityCenter, settings: AppSettings, screen: ScreenActivity = ScreenActivity(),
+         directory: URL = SupportDirectory.folder("clipboard"), pasteboard: NSPasteboard = .general) {
         self.pasteboard = pasteboard
         self.activities = activities
         self.settings = settings
+        self.screen = screen
         self.directory = directory
         imagesDirectory = directory.appendingPathComponent("images", isDirectory: true)
         try? FileManager.default.createDirectory(at: imagesDirectory, withIntermediateDirectories: true)
@@ -37,13 +43,14 @@ final class ClipboardService: ObservableObject {
     func start() {
         loadPinned()
         deleteOrphanedImages()
-        timer = Timer.scheduledTimer(withTimeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
-            self?.tick()
-        }
-        timer?.tolerance = 0.2
+        setPolling(screen.isActive)
+        screen.onChange { [weak self] isActive in self?.setPolling(isActive) }
     }
 
-    deinit { timer?.invalidate() }
+    deinit {
+        pollTimer?.invalidate()
+        expiryTimer?.invalidate()
+    }
 
     // MARK: - Actions
 
@@ -135,12 +142,24 @@ final class ClipboardService: ObservableObject {
 
     // MARK: - Polling
 
-    private func tick() {
-        let expired = history.expire(now: Date())
-        if !expired.isEmpty {
-            deleteFiles(of: expired)
-            commit()
+    var isPolling: Bool { pollTimer != nil }
+
+    /// Starting looks once right away, for what was copied meanwhile.
+    private func setPolling(_ active: Bool) {
+        pollTimer?.invalidate()
+        pollTimer = nil
+        guard active else { return }
+        // A timer that came due while the Mac slept may not have fired yet.
+        expireSecrets()
+        readPasteboard()
+        let timer = Timer.scheduledTimer(withTimeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
+            self?.readPasteboard()
         }
+        timer.tolerance = 0.2
+        pollTimer = timer
+    }
+
+    private func readPasteboard() {
         let changeCount = pasteboard.changeCount
         guard changeCount != lastChangeCount else { return }
         lastChangeCount = changeCount
@@ -207,19 +226,52 @@ final class ClipboardService: ObservableObject {
         activities.post(.capture(kind), duration: kind.displaySeconds)
     }
 
+    // MARK: - Secrets
+
+    /// When the next secret goes; nil without one.
+    var secretExpiry: Date? { expiryTimer?.fireDate }
+
+    func expireSecrets(now: Date = Date()) {
+        let expired = history.expire(now: now)
+        guard !expired.isEmpty else { return }
+        deleteFiles(of: expired)
+        commit()
+    }
+
+    private func scheduleExpiry() {
+        let next = history.nextExpiry
+        guard next != secretExpiry else { return }
+        expiryTimer?.invalidate()
+        expiryTimer = nil
+        guard let next else { return }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.expiryTimer = nil
+            self.expireSecrets()
+            // Still there when the clock was set back meanwhile: wait for the new time.
+            self.scheduleExpiry()
+        }
+        // Also while a menu is open or something is being dragged.
+        RunLoop.main.add(timer, forMode: .common)
+        expiryTimer = timer
+    }
+
     // MARK: - Persistence
 
     private func commit() {
         items = history.items
+        scheduleExpiry()
         savePinned()
     }
 
     /// Only pinned, non-sensitive entries survive a restart; the rest stays in memory.
     private func savePinned() {
         let pinned = ClipboardHistory.persistable(history.items)
+        guard pinned != savedPins else { return }
         do {
             let data = try JSONEncoder().encode(pinned)
             try data.write(to: pinnedFile, options: [.atomic, .completeFileProtection])
+            savedPins = pinned
         } catch {
             log.error("Could not save pinned clipboard items: \(error.localizedDescription, privacy: .public)")
         }
@@ -233,7 +285,8 @@ final class ClipboardService: ObservableObject {
             let pinned = ClipboardHistory.persistable(stored)
             history = ClipboardHistory(items: pinned)
             items = history.items
-            if pinned.count != stored.count { savePinned() }
+            savedPins = stored
+            savePinned()
         } catch {
             log.error("Ignoring unreadable pinned clipboard file: \(error.localizedDescription, privacy: .public)")
         }
