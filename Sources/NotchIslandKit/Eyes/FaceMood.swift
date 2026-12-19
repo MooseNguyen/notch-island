@@ -41,7 +41,7 @@ enum FaceMood: Equatable {
         case .batteryAlert(.macFull): return .charged
         case .batteryAlert: return .tired
         case .ciFailed: return .upset
-        case .ciPassed: return .celebrating
+        case .ciPassed, .agentsDone: return .celebrating
         case .reviewRequested: return .alert
         case .update: return .happy
         case .microphone(.cannotMute): return .surprised

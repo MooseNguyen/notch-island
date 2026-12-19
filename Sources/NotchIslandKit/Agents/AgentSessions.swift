@@ -31,13 +31,17 @@ struct LiveSessionRecord: Decodable, Equatable {
         return record
     }
 
+    /// The Claude app's id for the chat when it has one.
+    var chatID: String { hostSessionId ?? sessionId }
+    var isBusy: Bool { status == "busy" }
+
     var session: AgentSession {
         let project = AgentProject.name(cwd: cwd)
         return AgentSession(
-            id: hostSessionId ?? sessionId,
+            id: chatID,
             title: AgentProject.title(name, fallback: project),
             project: project,
-            isRunning: status == "busy",
+            isRunning: isBusy,
             since: Date(timeIntervalSince1970: (statusUpdatedAt ?? startedAt ?? 0) / 1000),
             link: hostSessionId.flatMap(ClaudeLink.chat)
         )
@@ -98,14 +102,18 @@ enum AgentLists {
 
     /// Running sessions first, the longest running on top; then idle ones, the latest first.
     static func live(_ records: [LiveSessionRecord]) -> [AgentSession] {
-        var seen = Set<String>()
-        // A resumed chat can leave an older process behind; the newest status is the true one.
-        let sessions = records
-            .sorted { ($0.statusUpdatedAt ?? 0) > ($1.statusUpdatedAt ?? 0) }
-            .map(\.session)
-            .filter { seen.insert($0.id).inserted }
+        let sessions = newest(records).map(\.session)
         let running = sessions.filter(\.isRunning).sorted { $0.since < $1.since }
         return running + sessions.filter { !$0.isRunning }
+    }
+
+    /// One record per chat, the latest first. A resumed chat can leave an older process behind;
+    /// the newest status is the true one.
+    static func newest(_ records: [LiveSessionRecord]) -> [LiveSessionRecord] {
+        var seen = Set<String>()
+        return records
+            .sorted { ($0.statusUpdatedAt ?? 0) > ($1.statusUpdatedAt ?? 0) }
+            .filter { seen.insert($0.chatID).inserted }
     }
 
     /// Chats that are neither archived nor open now, the latest first.
@@ -116,5 +124,22 @@ enum AgentLists {
             .map(\.session)
             .sorted { $0.since > $1.since }
         return Array(chats.prefix(recentLimit))
+    }
+}
+
+/// Picks out sessions that stopped working since the last look. Only a session seen busy and
+/// then idle counts: one that was closed or crashed, or that is in any other state, doesn't.
+/// Claude Code doesn't say whether the work succeeded, only that it is no longer busy.
+struct AgentWatch {
+    static let doneSeconds: TimeInterval = 4
+
+    private var working: Set<String> = []
+
+    mutating func newlyDone(in records: [LiveSessionRecord]) -> Set<String> {
+        let chats = AgentLists.newest(records)
+        let done = working.intersection(chats.filter { $0.status == "idle" }.map(\.chatID))
+        working = working.intersection(chats.map(\.chatID)).subtracting(done)
+            .union(chats.filter(\.isBusy).map(\.chatID))
+        return done
     }
 }

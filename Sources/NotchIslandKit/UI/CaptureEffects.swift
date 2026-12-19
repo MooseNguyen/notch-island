@@ -11,8 +11,17 @@ extension CaptureKind {
     }
 }
 
-/// Each capture runs a light around the edge of the notch. Nothing is drawn or animated in between.
-struct CaptureLight: View {
+extension LiveActivityCenter.EdgeLight.Cause {
+    var tint: Color {
+        switch self {
+        case .capture(let kind): return kind.tint
+        case .success: return CaptureKind.text.tint
+        }
+    }
+}
+
+/// Each capture, and each build or session that finishes, runs a light around the edge of the notch. Nothing is drawn or animated in between.
+struct EdgeLight: View {
     @ObservedObject var activities: LiveActivityCenter
     let rim: NotchShape
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,12 +32,12 @@ struct CaptureLight: View {
     }
 
     var body: some View {
-        let tint = (activities.lastCapture?.kind ?? .text).tint
+        let tint = (activities.edgeLight?.cause ?? .success).tint
         let traces = !reduceMotion
         // Half of the line hides behind the notch.
         let line = StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)
         Color.clear
-            .keyframeAnimator(initialValue: Light(), trigger: activities.lastCapture?.id) { view, light in
+            .keyframeAnimator(initialValue: Light(), trigger: activities.edgeLight?.id) { view, light in
                 view.overlay {
                     rim.trim(from: 0, to: light.traced)
                         .stroke(tint, style: line)

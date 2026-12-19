@@ -126,3 +126,38 @@ struct RunningBandTests {
         #expect(activities.lastCapture != first)
     }
 }
+
+struct AgentWatchTests {
+    @Test func onlyBusyThenIdleIsDone() {
+        var watch = AgentWatch()
+        let first = watch.newlyDone(in: [live("old"), live("a", status: "busy"), live("closed", status: "busy"), live("asks", status: "busy")])
+        #expect(first.isEmpty)
+        let second = watch.newlyDone(in: [live("old"), live("a"), live("asks", status: "waiting")])
+        #expect(second == ["local_a"])
+        // Announced once; a closed session that comes back idle is not news.
+        let third = watch.newlyDone(in: [live("a"), live("closed"), live("asks")])
+        #expect(third == ["local_asks"])
+    }
+}
+
+struct FinishedWorkTests {
+    @Test func staysUntilClearedAndCountsASessionOnce() {
+        let center = LiveActivityCenter()
+        center.post(finished: FinishedWork(sessions: ["a"]), as: .agentsDone(count: 1), duration: 60)
+        center.post(finished: FinishedWork(sessions: ["a", "b"]), as: .agentsDone(count: 2), duration: 60)
+        center.post(finished: FinishedWork(builds: [7]), as: .ciPassed(repo: "app", count: 1), duration: 60)
+        center.clear(kindOf: .agentsDone(count: 1))
+        #expect(center.finished == FinishedWork(builds: [7], sessions: ["a", "b"]))
+        #expect(center.edgeLight?.id == 3)
+        center.clearFinished()
+        #expect(center.finished == FinishedWork())
+    }
+
+    @Test func aFailureAtTheSameMomentKeepsTheLightOff() {
+        let center = LiveActivityCenter()
+        center.post(.ciFailed(repo: "app", count: 1), duration: 60)
+        center.post(finished: FinishedWork(builds: [7]), as: .ciPassed(repo: "app", count: 1), duration: 60)
+        #expect(center.edgeLight == nil)
+        #expect(center.finished.builds == [7])
+    }
+}

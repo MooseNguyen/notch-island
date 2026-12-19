@@ -23,7 +23,7 @@ struct NotchRootView: View {
     var body: some View {
         ZStack(alignment: .top) {
             // Behind the black shape, so the light only shines outward and never on the face.
-            CaptureLight(
+            EdgeLight(
                 activities: environment.activities,
                 rim: NotchShape(earRadius: ear, bottomRadius: bottomRadius, closed: false)
             )

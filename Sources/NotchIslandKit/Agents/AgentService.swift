@@ -14,6 +14,8 @@ final class AgentService: ObservableObject {
     @Published private(set) var isUnreadable = false
 
     private let settings: AppSettings
+    private let activities: LiveActivityCenter
+    private var watch = AgentWatch()
     private let sessionsFolder: URL
     private let reader: LiveSessionReader
     /// Touched only on `queue`.
@@ -26,8 +28,9 @@ final class AgentService: ObservableObject {
     private var changedInFlight = false
     private var settingObserver: AnyCancellable?
 
-    init(settings: AppSettings, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    init(settings: AppSettings, activities: LiveActivityCenter, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
         self.settings = settings
+        self.activities = activities
         sessionsFolder = home.appendingPathComponent(".claude/sessions", isDirectory: true)
         reader = LiveSessionReader(folder: sessionsFolder)
         chats = StoredChatReader(folder: home.appendingPathComponent("Library/Application Support/Claude/claude-code-sessions", isDirectory: true))
@@ -40,7 +43,13 @@ final class AgentService: ObservableObject {
     func start() {
         settingObserver = settings.$agentsBesideEyes.dropFirst().sink { [weak self] _ in
             // The setting changes after this runs.
-            DispatchQueue.main.async { self?.updateWatching() }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if !self.settings.agentsBesideEyes {
+                    self.activities.clearFinished(keeping: FinishedWork(builds: self.activities.finished.builds))
+                }
+                self.updateWatching()
+            }
         }
         updateWatching()
     }
@@ -61,6 +70,7 @@ final class AgentService: ObservableObject {
     private func updateWatching() {
         guard settings.agentsBesideEyes || viewers.isActive else {
             watcher = nil
+            watch = AgentWatch()
             followExits(of: [])
             updateRunningCount()
             return
@@ -99,11 +109,20 @@ final class AgentService: ObservableObject {
         }
         if isUnreadable != result.isUnreadable { isUnreadable = result.isUnreadable }
         updateRunningCount()
-        if watcher != nil { followExits(of: Set(result.records.map(\.pid))) }
+        if watcher != nil {
+            announceDone(in: result.records)
+            followExits(of: Set(result.records.map(\.pid)))
+        }
         if changedInFlight {
             changedInFlight = false
             if watcher != nil { refresh() }
         }
+    }
+
+    private func announceDone(in records: [LiveSessionRecord]) {
+        let done = watch.newlyDone(in: records)
+        guard settings.agentsBesideEyes, !done.isEmpty else { return }
+        activities.post(finished: FinishedWork(sessions: done), as: .agentsDone(count: done.count), duration: AgentWatch.doneSeconds)
     }
 
     private func updateRunningCount() {

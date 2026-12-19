@@ -89,7 +89,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   - CI in the background ("Watch CI in the background" in Settings, on by default): the
     closed notch shows how many builds are running (with the face turned off, about how many
     minutes a single one has left: `~2m`), warns when one fails, cheers briefly when one passes (a
-    failure at the same moment wins) and tells you when someone asks for your review. Pull
+    failure at the same moment wins), keeps a green check mark with the number of passed builds
+    beside the face until you hover or open the notch, and tells you when someone asks for your review. Pull
     requests are read with every full look (one extra `gh` call). It asks GitHub
     every 2 minutes, every 20 s for repositories with a build going, every 30 s while a CI
     card is open, and never while the screens sleep or are locked. Results and review
@@ -99,6 +100,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     (running ones first, with how long they have been at it), and the Claude app's 20 most
     recent chats that aren't archived. Click one to open it in the Claude app; sessions started in a
     terminal are only listed. Chats on claude.ai and cloud sessions are not shown.
+    When a session stops working the closed notch says "Done", with a green light, and keeps a
+    check mark until you hover or open it. Claude Code doesn't tell whether the work succeeded.
 - Every display gets its own notch (turn off "Show the notch on every display" in Settings
   to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under
   the pointer.
