@@ -60,6 +60,17 @@ struct GitStatusParserTests {
         #expect(status == RepoStatus(branch: "main", hasUpstream: true, ahead: 2, behind: 3, changedFiles: 3))
     }
 
+    @Test func conflictsMatterMoreThanCommitsToPull() {
+        func state(_ lines: String) -> RepoStatus.BranchState? { GitStatusParser.parse("# branch.head main\n" + lines)?.branchState }
+        let behind = "# branch.upstream origin/main\n# branch.ab +0 -3\n"
+        let conflict = "u UU N... 100644 100644 100644 100644 a1 b2 c3 app.swift\n"
+        #expect(state(behind + conflict) == .conflicted)
+        #expect(state(behind) == .behind)
+        // Commits to push and changed files are fine.
+        #expect(state("# branch.upstream origin/main\n# branch.ab +2 -0\n? notes.txt\n") == .upToDate)
+        #expect(state("") == .upToDate)
+    }
+
     @Test func detachedHeadWithoutUpstream() {
         let output = """
         # branch.oid 53e50ba19a9500ba8ab780b8c4de90b289416550

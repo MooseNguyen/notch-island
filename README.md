@@ -76,8 +76,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     asks for a second click, then sends SIGTERM to your own processes; ports of macOS and
     installed apps are folded away) and running Docker containers. On the left, the commands
     running in your terminals (folder, app and how long; click to show the app) and the git repositories in one or more
-    folders (default `~/Dev`; add or remove folders in Settings): branch, changed files, commits to push/pull, last
-    commit, with Fetch, terminal (iTerm2, or Terminal if it isn't installed) and Finder buttons. **CI & PRs** switches the left side to a card that lists the GitHub Actions runs
+    folders (default `~/Dev`; add or remove folders in Settings): branch (green, yellow with commits to
+    pull as of the last fetch or pull, red with files in conflict), changed files, commits to push/pull, last
+    commit, with Pull, terminal (iTerm2, or Terminal if it isn't installed) and Finder buttons. **CI & PRs** switches the left side to a card that lists the GitHub Actions runs
     of those repositories: every queued or running run, then each repository's latest result
     (click to open it on GitHub; failed or cancelled runs get a re-run button that asks for a
     second click, then re-runs the failed jobs). A running build shows how long it has run
@@ -295,8 +296,10 @@ Tests/NotchIslandKitTests/            pure-logic tests
 - Outlook/ICS calendars are not supported.
 - The Dev tab runs `lsof`, `ps`, `docker ps` and `git` directly (no shell). git runs with
   `core.fsmonitor=false` so a repository's config can't make a status check run a program,
-  and with `GIT_TERMINAL_PROMPT=0` so it never waits for a password. Fetch still uses the
-  repository's own remote, SSH and credential settings, like running `git fetch` yourself.
+  and with `GIT_TERMINAL_PROMPT=0` so it never waits for a password. Pull still uses the
+  repository's own remote, SSH, credential settings and hooks, like running `git pull` yourself.
+  It only moves forward (`--ff-only`): when both sides have new commits the row says "Diverged"
+  and nothing is merged.
 - Terminal commands come from `ps`. A command line can hold a token typed as an argument: it
   is shown as it is in the terminal, never stored or logged. Whether a command passed or
   failed isn't shown, because macOS doesn't tell one app how another's process ended.

@@ -8,7 +8,7 @@ struct Command {
     /// Extra environment variables, added to the app's own environment.
     var environment: [String: String]? = nil
     let timeout: TimeInterval
-    /// False for commands whose output isn't needed (fetch), so child processes that keep the
+    /// False for commands whose output isn't needed (pull), so child processes that keep the
     /// pipe open can't hold up the result.
     var capturesOutput = true
 }
@@ -84,8 +84,12 @@ enum GitCommand {
         git(repo, ["config", "--get", "remote.origin.url"], timeout: 5)
     }
 
-    static func fetch(repo: URL) -> Command {
-        var command = git(repo, ["fetch", "--quiet"], timeout: 30)
+    /// `--ff-only`: one click must not create a merge commit, rewrite commits or leave conflicts;
+    /// git refuses instead. The long timeout keeps it from being cut off while it writes files.
+    static func pull(repo: URL) -> Command {
+        // Apps start without Homebrew's folders, where filters such as git-lfs live.
+        let path = (ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin") + ":/opt/homebrew/bin:/usr/local/bin"
+        var command = git(repo, ["pull", "--ff-only", "--quiet"], extraEnvironment: ["PATH": path], timeout: 120)
         command.capturesOutput = false
         return command
     }

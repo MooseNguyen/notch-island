@@ -41,7 +41,7 @@ struct DevTabView: View {
         .onAppear { service.setVisible(true) }
         .onDisappear { service.setVisible(false) }
         .onChange(of: service.stopFailed) { old, new in if new.count > old.count { react(.failed) } }
-        .onChange(of: service.fetchFailed) { old, new in if new.count > old.count { react(.failed) } }
+        .onChange(of: service.pullFailed) { old, new in if new.count > old.count { react(.failed) } }
     }
 
     private func sectionTitle(_ text: String) -> some View {
@@ -304,15 +304,21 @@ struct DevTabView: View {
                 CommitLine(commit: repo.lastCommit)
             }
             Spacer(minLength: 6)
-            if service.fetchFailed.contains(repo.url) {
-                Text("Fetch failed")
+            if service.pullFailed.contains(repo.url) {
+                let diverged = repo.status?.hasDiverged == true
+                Text(diverged ? "Diverged" : "Pull failed")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.orange)
+                    .help(diverged
+                        ? "Both sides have new commits. Merge or rebase in the terminal."
+                        : "Nothing was merged. Run git pull in the terminal to see why.")
             }
-            if service.fetching.contains(repo.url) {
+            if service.pulling.contains(repo.url) {
                 ProgressView().controlSize(.small)
             } else {
-                IconButton(symbol: "arrow.down.circle", label: "Fetch \(repo.name)") { service.fetch(repo) }
+                IconButton(symbol: "arrow.down.circle", label: "Pull \(repo.name)") { service.pull(repo) }
+                    // Nothing to pull from; a failed status may still work.
+                    .disabled(repo.status?.hasUpstream == false)
             }
             IconButton(symbol: "terminal", label: "Open \(repo.name) in the terminal") { service.openInTerminal(repo) }
             IconButton(symbol: "folder", label: "Show \(repo.name) in Finder") { service.revealInFinder(repo) }
@@ -340,8 +346,10 @@ struct RepoBadges: View {
         if let status = repo.status {
             Text(status.branch ?? "detached")
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(status.branchState.tint)
                 .lineLimit(1)
+                .help(branchHelp(status))
+                .accessibilityLabel((status.branch ?? "detached") + ", " + branchHelp(status))
             if status.changedFiles > 0 {
                 Label(String(status.changedFiles), systemImage: "pencil")
                     .font(.system(size: 10, weight: .semibold))
@@ -358,6 +366,25 @@ struct RepoBadges: View {
             Text("status unavailable")
                 .font(.system(size: 10))
                 .foregroundStyle(Theme.secondaryText)
+        }
+    }
+
+    /// Says in words what the colour means.
+    private func branchHelp(_ status: RepoStatus) -> String {
+        switch status.branchState {
+        case .conflicted: return "Files in conflict: \(status.conflictedFiles)"
+        case .behind: return "Commits to pull: \(status.behind)"
+        case .upToDate: return "Nothing to pull"
+        }
+    }
+}
+
+private extension RepoStatus.BranchState {
+    var tint: Color {
+        switch self {
+        case .conflicted: return .red
+        case .behind: return .yellow
+        case .upToDate: return .green
         }
     }
 }
