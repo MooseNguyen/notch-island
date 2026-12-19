@@ -279,6 +279,14 @@ func renderText(_ text: String) -> CGImage {
     return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)!
 }
 
+func solidImage(width: Int, height: Int) -> CGImage {
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.setFillColor(NSColor.red.cgColor)
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    return context.makeImage()!
+}
+
 func writePNG(_ image: CGImage, named name: String, in directory: URL) -> URL {
     let url = directory.appendingPathComponent(name)
     let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!

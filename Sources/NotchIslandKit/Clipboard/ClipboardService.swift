@@ -9,6 +9,8 @@ final class ClipboardService: ObservableObject {
     @Published var isRecording = true
 
     static let pollInterval: TimeInterval = 0.6
+    /// Enough for a card (60 points high) on a Retina display.
+    private static let thumbnailPixels = 320
 
     private let pasteboard: NSPasteboard
     private let activities: LiveActivityCenter
@@ -22,7 +24,7 @@ final class ClipboardService: ObservableObject {
     private var expiryTimer: Timer?
     /// The pinned entries in `pinnedFile`; nil until it is read or written.
     private var savedPins: [ClipboardItem]?
-    private let imageCache = NSCache<NSString, NSImage>()
+    private let thumbnails = NSCache<NSString, CGImage>()
     private let log = Logger(subsystem: "dev.notchisland.app", category: "clipboard")
 
     private var pinnedFile: URL { directory.appendingPathComponent("pinned.json") }
@@ -37,7 +39,7 @@ final class ClipboardService: ObservableObject {
         imagesDirectory = directory.appendingPathComponent("images", isDirectory: true)
         try? FileManager.default.createDirectory(at: imagesDirectory, withIntermediateDirectories: true)
         lastChangeCount = pasteboard.changeCount
-        imageCache.countLimit = 40
+        thumbnails.countLimit = ClipboardHistory.capacity
     }
 
     func start() {
@@ -61,7 +63,7 @@ final class ClipboardService: ObservableObject {
         case .text(let text):
             pasteboard.setString(text, forType: .string)
         case .image:
-            guard let image = image(for: item) else { return }
+            guard let file = imageFile(for: item), let image = NSImage(contentsOf: file) else { return }
             pasteboard.writeObjects([image])
         }
         lastChangeCount = pasteboard.changeCount
@@ -132,12 +134,14 @@ final class ClipboardService: ObservableObject {
         commit()
     }
 
-    func image(for item: ClipboardItem) -> NSImage? {
-        guard case .image(let fileName) = item.content else { return nil }
-        if let cached = imageCache.object(forKey: fileName as NSString) { return cached }
-        guard let image = NSImage(contentsOf: imagesDirectory.appendingPathComponent(fileName)) else { return nil }
-        imageCache.setObject(image, forKey: fileName as NSString)
-        return image
+    /// The small copy of an image entry shown on its card; `imageFile(for:)` has the original.
+    func thumbnail(for item: ClipboardItem) -> CGImage? {
+        guard let file = imageFile(for: item) else { return nil }
+        let key = file.lastPathComponent as NSString
+        if let cached = thumbnails.object(forKey: key) { return cached }
+        guard let thumbnail = ClipboardImage.thumbnail(of: file, maxPixels: Self.thumbnailPixels) else { return nil }
+        thumbnails.setObject(thumbnail, forKey: key)
+        return thumbnail
     }
 
     // MARK: - Polling
@@ -197,7 +201,8 @@ final class ClipboardService: ObservableObject {
         return ClipboardItem(content: .text(text), date: Date(), sensitive: ClipboardClassifier.isSensitive(text))
     }
 
-    /// Encodes and saves a copied image in the background, then adds it to the history.
+    /// Encodes and saves a copied image in the background, then adds it to the history. Its
+    /// thumbnail is made there too, so opening the Clipboard tab doesn't wait for it.
     private func storeImage(_ data: Data, copiedAt date: Date) {
         let file = imagesDirectory.appendingPathComponent(UUID().uuidString + ".png")
         let log = log
@@ -209,7 +214,9 @@ final class ClipboardService: ObservableObject {
                 log.error("Could not store clipboard image: \(error.localizedDescription, privacy: .public)")
                 return
             }
+            let thumbnail = ClipboardImage.thumbnail(of: file, maxPixels: Self.thumbnailPixels)
             DispatchQueue.main.async {
+                if let thumbnail { self?.thumbnails.setObject(thumbnail, forKey: file.lastPathComponent as NSString) }
                 self?.record(ClipboardItem(content: .image(fileName: file.lastPathComponent), date: date))
             }
         }
@@ -303,7 +310,7 @@ final class ClipboardService: ObservableObject {
     private func deleteFiles(of removed: [ClipboardItem]) {
         for item in removed {
             guard case .image(let fileName) = item.content else { continue }
-            imageCache.removeObject(forKey: fileName as NSString)
+            thumbnails.removeObject(forKey: fileName as NSString)
             try? FileManager.default.removeItem(at: imagesDirectory.appendingPathComponent(fileName))
         }
     }
