@@ -169,6 +169,6 @@ struct UpdateActivityTests {
 
     @Test func isWideAndCheerful() {
         #expect(update.isWide)
-        #expect(FaceMood.resolve(isOpen: false, activity: update, idleSeconds: 0) == .happy)
+        #expect(FaceMood.resolve(isOpen: false, activity: update) == .happy)
     }
 }

@@ -3,49 +3,49 @@ import QuartzCore
 import SwiftUI
 
 /// Shows one eye, slides it to where it looks and blinks it with Core Animation. It listens to the gaze
-/// itself, so a pointer move never redraws the face: the render server does the in-between
-/// frames, which is both smoother and cheaper than moving the eye in SwiftUI.
+/// and to the face's own life itself, so a pointer move, a glance or a blink never redraws the
+/// face: the render server does the in-between frames, which is both smoother and cheaper than
+/// moving the eye in SwiftUI.
 struct GazeHost<Content: View>: NSViewRepresentable {
     let model: NotchViewModel
     /// -1 for the left eye, 1 for the right one.
     let side: CGFloat
-    /// A look of its own (a glance, a look to the side) instead of following the pointer.
+    /// A look that comes with the mood, instead of following the pointer or glancing around.
     let fixedLook: CGSize?
-    /// Counts blinks; the eye blinks once each time it changes.
-    let blinks: Int
+    let life: FaceLife
     let content: Content
 
     func makeNSView(context: Context) -> GazeView<Content> {
-        GazeView(rootView: content, model: model, side: side)
+        GazeView(rootView: content, model: model, life: life, side: side)
     }
 
     func updateNSView(_ view: GazeView<Content>, context: Context) {
         view.hosting.rootView = content
         view.fixedLook = fixedLook
-        view.blinks = blinks
     }
 }
 
 final class GazeView<Content: View>: NSView {
     let hosting: NSHostingView<Content>
     var fixedLook: CGSize? {
-        didSet { if fixedLook != oldValue { look(duration: 0.3) } }
-    }
-
-    var blinks = 0 {
-        didSet { if blinks != oldValue { blink() } }
+        didSet { if fixedLook != oldValue { look() } }
     }
 
     private let model: NotchViewModel
+    private let life: FaceLife
     private let side: CGFloat
     private var shown: CGSize = .zero
+    private var shownBlinks: Int
     private static var key: String { "gaze" }
     /// Long enough to blend the steps of `EyeGaze` together, short enough to keep up.
     private static var followDuration: CFTimeInterval { 0.18 }
+    private static var glanceDuration: CFTimeInterval { 0.3 }
 
-    init(rootView: Content, model: NotchViewModel, side: CGFloat) {
+    init(rootView: Content, model: NotchViewModel, life: FaceLife, side: CGFloat) {
         hosting = NSHostingView(rootView: rootView)
         self.model = model
+        self.life = life
+        shownBlinks = life.blinks
         self.side = side
         super.init(frame: .zero)
         wantsLayer = true
@@ -64,19 +64,26 @@ final class GazeView<Content: View>: NSView {
         hosting.frame = bounds
     }
 
-    /// Looks where the pointer is, and again after each change (observation reports one only).
+    /// Looks where it should and blinks, and again after each change (observation reports one only).
     private func follow() {
         withObservationTracking {
             _ = model.gaze
+            _ = life.ownLook
+            _ = life.blinks
         } onChange: { [weak self] in
             // Called before the new value is set.
             DispatchQueue.main.async { self?.follow() }
         }
-        look(duration: Self.followDuration)
+        look()
+        if life.blinks != shownBlinks {
+            shownBlinks = life.blinks
+            blink()
+        }
     }
 
-    private func look(duration: CFTimeInterval) {
-        let target = fixedLook ?? (side < 0 ? model.gaze.left : model.gaze.right)
+    private func look() {
+        let ownLook = fixedLook ?? life.ownLook
+        let target = ownLook ?? (side < 0 ? model.gaze.left : model.gaze.right)
         guard target != shown, let layer = hosting.layer else { return }
         let current = layer.animation(forKey: Self.key) == nil
             ? translation(shown)
@@ -85,7 +92,7 @@ final class GazeView<Content: View>: NSView {
         let animation = CABasicAnimation(keyPath: "transform.translation")
         animation.fromValue = current
         animation.toValue = translation(target)
-        animation.duration = duration
+        animation.duration = ownLook == nil ? Self.followDuration : Self.glanceDuration
         animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
         animation.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         // Kept in place when it ends: AppKit owns the layer's own transform.

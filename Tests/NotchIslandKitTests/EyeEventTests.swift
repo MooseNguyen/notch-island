@@ -2,12 +2,12 @@ import Testing
 @testable import NotchIslandKit
 
 struct EyeEventTests {
-    func closed(_ activity: LiveActivity?, idle: Double = 0) -> FaceMood {
-        FaceMood.resolve(isOpen: false, activity: activity, idleSeconds: idle)
+    func closed(_ activity: LiveActivity?, rest: FaceRest = .awake) -> FaceMood {
+        FaceMood.resolve(isOpen: false, activity: activity, rest: rest)
     }
 
     func open(_ activity: LiveActivity?) -> FaceMood {
-        FaceMood.resolve(isOpen: true, activity: activity, idleSeconds: 0)
+        FaceMood.resolve(isOpen: true, activity: activity)
     }
 
     @Test func eventsShowEvenWhenTheNotchIsOpen() {
@@ -38,8 +38,8 @@ struct EyeEventTests {
     }
 
     @Test func musicKeepsTheFaceAwake() {
-        #expect(closed(.nowPlaying(isPlaying: true), idle: 600) == .grooving)
-        #expect(closed(nil, idle: 600) == .sleepy)
+        #expect(closed(.nowPlaying(isPlaying: true), rest: .asleep) == .grooving)
+        #expect(closed(nil, rest: .asleep) == .sleepy)
     }
 
     @Test func finishedDownloadIsTheFileWithoutThePartialExtension() {
