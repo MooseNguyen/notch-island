@@ -245,7 +245,7 @@ final class DevService: ObservableObject {
     }
 
     /// Preferred first: iTerm2, or macOS's own Terminal where it isn't installed.
-    private static let terminalBundleIDs = ["com.googlecode.iterm2", "com.apple.Terminal"]
+    private static let terminalBundleIDs = [TerminalHost.iTermBundleID, "com.apple.Terminal"]
 
     /// Opens a terminal window in the repository's folder.
     func openInTerminal(_ repo: RepoSnapshot) {

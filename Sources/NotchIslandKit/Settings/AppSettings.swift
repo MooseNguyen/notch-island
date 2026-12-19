@@ -26,6 +26,7 @@ final class AppSettings: ObservableObject {
         static let checkForUpdates = "checkForUpdates"
         static let ciWatchInBackground = "ciWatchInBackground"
         static let agentsBesideEyes = "agentsBesideEyes"
+        static let commandAlerts = "commandAlerts"
     }
 
     private let defaults: UserDefaults
@@ -64,6 +65,8 @@ final class AppSettings: ObservableObject {
     @Published var ciWatchInBackground: Bool { didSet { defaults.set(ciWatchInBackground, forKey: Key.ciWatchInBackground) } }
     /// Show running Claude Code sessions beside the eyes of the closed notch.
     @Published var agentsBesideEyes: Bool { didSet { defaults.set(agentsBesideEyes, forKey: Key.agentsBesideEyes) } }
+    /// Say when a long terminal command ends.
+    @Published var commandAlerts: Bool { didSet { defaults.set(commandAlerts, forKey: Key.commandAlerts) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -95,6 +98,7 @@ final class AppSettings: ObservableObject {
         checkForUpdates = defaults.object(forKey: Key.checkForUpdates) as? Bool ?? true
         ciWatchInBackground = defaults.object(forKey: Key.ciWatchInBackground) as? Bool ?? true
         agentsBesideEyes = defaults.object(forKey: Key.agentsBesideEyes) as? Bool ?? true
+        commandAlerts = defaults.object(forKey: Key.commandAlerts) as? Bool ?? true
         batteryAlertPercent = min(50, max(10, defaults.object(forKey: Key.batteryAlertPercent) as? Int ?? 20))
         devFolders = defaults.stringArray(forKey: Key.devFolders).flatMap { $0.isEmpty ? nil : $0 }
             ?? defaults.string(forKey: Key.legacyDevFolder).map { [$0] }
