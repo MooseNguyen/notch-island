@@ -39,7 +39,10 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     **Copy Text** (hover button or right-click), and so do images in the Tray (right-click):
     Apple's Vision reads the text on this Mac (Vietnamese and English preferred, other
     languages detected), copies it, and it joins the history as a new entry. No image
-    leaves the Mac.
+    leaves the Mac. **Snippets**, next to History, keeps text for good in folders: click a card
+    to copy it, hover to edit or delete it (a second click confirms), right-click to move it.
+    Right-click a text entry in History and choose **Save as Snippet** to keep it. Search covers
+    names and text in the open folder; deleting a folder leaves its snippets under All.
   - Tray: parked files with Quick Look previews; new screenshots are added automatically
     (can be turned off in Settings). An AirDrop box sits on the right: drag files over it to
     see what will be sent, drop them to send them without keeping them (once sent, the box
@@ -186,6 +189,9 @@ Everything lives in `~/Library/Application Support/NotchIsland/`:
 - `clipboard/pinned.json`, `clipboard/images/` — only **pinned** clipboard entries persist;
   the rest of the history is in memory only. Entries masked as sensitive are never written
   to disk, even when pinned: a pinned secret lasts until you quit.
+- `snippets.json` — snippets and their folders, as plain text. Entries masked as sensitive
+  can't be saved as snippets, and the editor warns when the text looks like a secret. A file
+  that can't be read is renamed to `snippets-unreadable-….json`, never overwritten.
 - `tray/tray.json` — file bookmarks for the Tray.
 - `QuickNotes.md` — quick notes, one bullet per note.
 - `focus-history.json` — completed focus sessions and minutes per day, last 30 days.
@@ -205,6 +211,7 @@ Sources/NotchIslandKit/
   HUD/          volume (CoreAudio), brightness (private DisplayServices), HUD service, media keys
   Eyes/         eye maths and view
   Clipboard/    history, secret detection, transforms, service, tab
+  Snippets/     snippet library, its file, the Snippets side of the Clipboard tab
   Tray/ Timer/ Calendar/ Island/ Tools/ Settings/
 Tests/NotchIslandKitTests/            pure-logic tests
 ```

@@ -18,6 +18,8 @@ final class AppEnvironment {
     let keepAwake = KeepAwake()
     let quickNotes = QuickNoteStore()
     let toolDrafts = ToolDrafts()
+    let snippets = SnippetStore()
+    let clipboardTab = ClipboardTabState()
     let dev: DevService
     let ci: CIService
     let agents: AgentService

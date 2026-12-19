@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ClipboardTabView: View {
     @ObservedObject var service: ClipboardService
+    @ObservedObject var snippets: SnippetStore
+    @ObservedObject var state: ClipboardTabState
     @State private var query = ""
     @State private var copiedID: UUID?
 
@@ -12,41 +14,44 @@ struct ClipboardTabView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             toolbar
-            if service.items.isEmpty {
-                EmptyTabMessage(symbol: "doc.on.clipboard", text: "Copy text or an image and it shows up here.")
-            } else if visibleItems.isEmpty {
-                EmptyTabMessage(symbol: "magnifyingglass", text: "Nothing matches “\(query)”.")
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 130, maximum: 160), spacing: 8)], spacing: 8) {
-                        ForEach(visibleItems) { item in
-                            ClipboardCard(item: item, service: service, copied: copiedID == item.id) {
-                                service.copy(item)
-                                copiedID = item.id
-                            } onTransformed: {
-                                copiedID = item.id
-                            }
+            switch state.section {
+            case .history: history
+            case .snippets: SnippetsView(store: snippets, state: state, clipboard: service, query: query)
+            }
+        }
+    }
+
+    @ViewBuilder private var history: some View {
+        if service.items.isEmpty {
+            EmptyTabMessage(symbol: "doc.on.clipboard", text: "Copy text or an image and it shows up here.")
+        } else if visibleItems.isEmpty {
+            EmptyTabMessage(symbol: "magnifyingglass", text: "Nothing matches “\(query)”.")
+        } else {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 130, maximum: 160), spacing: 8)], spacing: 8) {
+                    ForEach(visibleItems) { item in
+                        ClipboardCard(item: item, service: service, snippets: snippets, copied: copiedID == item.id) {
+                            service.copy(item)
+                            copiedID = item.id
+                        } onTransformed: {
+                            copiedID = item.id
                         }
                     }
                 }
-                .scrollIndicators(.never)
             }
+            .scrollIndicators(.never)
         }
     }
 
     private var toolbar: some View {
         HStack(spacing: 8) {
-            Label("History", systemImage: "clock")
-                .font(.system(size: 12, weight: .semibold))
-                .padding(.horizontal, 12)
-                .frame(height: 26)
-                .background(Capsule().fill(Color.white.opacity(0.18)))
+            SegmentedPills(options: [.history, .snippets], selection: $state.section) { $0 == .history ? "History" : "Snippets" }
 
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondaryText)
-                TextField("Search clipboard", text: $query)
+                TextField(searchPrompt, text: $query)
                     .textFieldStyle(.plain)
-                    .accessibilityLabel("Search clipboard")
+                    .accessibilityLabel(searchPrompt)
                 if !query.isEmpty {
                     IconButton(symbol: "xmark.circle.fill", label: "Clear search") { query = "" }
                         .foregroundStyle(Theme.secondaryText)
@@ -57,32 +62,53 @@ struct ClipboardTabView: View {
             .frame(width: 230, height: 26)
             .background(Capsule().fill(Theme.controlFill))
 
-            Button {
-                service.isRecording.toggle()
-            } label: {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(service.isRecording ? Color.red : Color.gray)
-                        .frame(width: 8, height: 8)
-                    Text(service.isRecording ? "Recording" : "Paused")
-                }
-                .font(.system(size: 12, weight: .semibold))
-                .padding(.horizontal, 12)
-                .frame(height: 26)
-                .background(Capsule().fill(Theme.controlFill))
-                .contentShape(Capsule())
+            switch state.section {
+            case .history: historyControls
+            case .snippets: snippetControls
             }
-            .buttonStyle(.plain)
-            .help(service.isRecording ? "Pause recording copies" : "Resume recording copies")
-
-            Spacer()
-
-            Button("Clear History", action: service.clearHistory)
-                .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .bold))
-                .disabled(service.items.allSatisfy(\.pinned))
-                .help("Remove everything except pinned items")
         }
+    }
+
+    private var searchPrompt: String {
+        state.section == .history ? "Search clipboard" : "Search snippets"
+    }
+
+    @ViewBuilder private var snippetControls: some View {
+        Spacer()
+        if state.draft == nil {
+            PillButton(title: "Snippet", symbol: "plus") {
+                state.draft = Snippet(title: "", text: "", folderID: state.folderID)
+            }
+            .help("Write a new snippet")
+        }
+    }
+
+    @ViewBuilder private var historyControls: some View {
+        Button {
+            service.isRecording.toggle()
+        } label: {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(service.isRecording ? Color.red : Color.gray)
+                    .frame(width: 8, height: 8)
+                Text(service.isRecording ? "Recording" : "Paused")
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .padding(.horizontal, 12)
+            .frame(height: 26)
+            .background(Capsule().fill(Theme.controlFill))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(service.isRecording ? "Pause recording copies" : "Resume recording copies")
+
+        Spacer()
+
+        Button("Clear History", action: service.clearHistory)
+            .buttonStyle(.plain)
+            .font(.system(size: 12, weight: .bold))
+            .disabled(service.items.allSatisfy(\.pinned))
+            .help("Remove everything except pinned items")
     }
 }
 
@@ -90,19 +116,26 @@ struct ClipboardTabView: View {
 private struct ClipboardCard: View {
     let item: ClipboardItem
     let service: ClipboardService
+    let snippets: SnippetStore
     let copied: Bool
     let onCopy: () -> Void
     let onTransformed: () -> Void
     @State private var hovering = false
     @State private var grab: TextGrabStatus?
+    @State private var savedAsSnippet = false
 
     var body: some View {
-        Button(action: onCopy) {
+        Button {
+            savedAsSnippet = false
+            onCopy()
+        } label: {
             VStack(alignment: .leading, spacing: 4) {
                 content
                 Spacer(minLength: 0)
                 if let grab {
                     Text(grab.message).font(.system(size: 10, weight: .bold)).foregroundStyle(grab.color)
+                } else if savedAsSnippet {
+                    Text("Saved").font(.system(size: 10, weight: .bold)).foregroundStyle(.green)
                 } else if copied {
                     Text("Copied").font(.system(size: 10, weight: .bold)).foregroundStyle(.green)
                 }
@@ -179,6 +212,12 @@ private struct ClipboardCard: View {
                 TransformMenuItems(text: text) { output in
                     service.copy(text: output)
                     onTransformed()
+                }
+            }
+            // Never offered for a secret: snippets are stored as plain text.
+            Menu("Save as Snippet") {
+                SnippetFolderButtons(folders: snippets.library.folders) { folderID in
+                    savedAsSnippet = snippets.update { $0.add(text: text, to: folderID) }
                 }
             }
         }

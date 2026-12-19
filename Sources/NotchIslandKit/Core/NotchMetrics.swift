@@ -68,7 +68,7 @@ enum NotchMetrics {
         let size: CGSize
         switch tab {
         case .island: size = CGSize(width: 1000, height: 310)
-        case .clipboard: size = CGSize(width: 900, height: 170)
+        case .clipboard: size = CGSize(width: 900, height: 240)
         case .tray: size = CGSize(width: 900, height: 170)
         case .timer: size = CGSize(width: 860, height: 140)
         case .calendar: size = CGSize(width: 800, height: 230)
