@@ -32,11 +32,12 @@ struct ClipboardPollingTests {
     private let screen = ScreenActivity()
     private let pasteboard = privatePasteboard()
     private let directory = makeTemporaryDirectory()
+    private let clock = TestClock()
     private let clipboard: ClipboardService
 
     init() {
         clipboard = ClipboardService(activities: LiveActivityCenter(), settings: AppSettings(defaults: freshDefaults()), screen: screen,
-                                     directory: directory, pasteboard: pasteboard)
+                                     directory: directory, pasteboard: pasteboard, now: { [clock] in clock.now })
         clipboard.start()
     }
 
@@ -50,12 +51,23 @@ struct ClipboardPollingTests {
         #expect(clipboard.isPolling)
     }
 
-    @Test func wakingRemovesSecretsThatExpired() {
+    @Test func unlockingRemovesSecretsThatExpired() {
         clipboard.copyRecognized(Self.secret)
         screen.handle(.locked)
-        clipboard.expireSecrets(now: secondsFromNow(61))
+        clock.now = secondsFromNow(61)
+        screen.handle(.unlocked)
         #expect(clipboard.items.isEmpty)
         #expect(clipboard.secretExpiry == nil)
+    }
+
+    @Test func wakingToTheLockScreenRemovesSecretsThatExpired() {
+        clipboard.copyRecognized(Self.secret)
+        screen.handle(.locked)
+        screen.handle(.slept)
+        clock.now = secondsFromNow(61)
+        screen.handle(.woke)
+        #expect(clipboard.items.isEmpty)
+        #expect(!clipboard.isPolling)
     }
 
     @Test func aCopyMadeWhileLockedIsRecordedOnce() {

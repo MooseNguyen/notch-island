@@ -45,4 +45,23 @@ struct FaceLifeTests {
         life.pointerMoved()
         #expect(!changed.isSet)
     }
+
+    /// SwiftUI may start the task again before the cancelled one has ended.
+    @Test func hearsThePointerAfterARestart() async throws {
+        var now = 100.0
+        let life = FaceLife(clock: { now })
+        let model = NotchViewModel()
+        let first = Task { await life.run(following: model) }
+        try await Task.sleep(for: .milliseconds(50))
+        first.cancel()
+        let second = Task { await life.run(following: model) }
+        await first.value
+        now += 60
+        life.updateRest()
+        #expect(life.rest == .asleep)
+        model.trackPointer(.zero, time: 1)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(life.rest == .awake)
+        second.cancel()
+    }
 }

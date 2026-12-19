@@ -12,6 +12,7 @@ final class ScreenActivity {
     private var asleep = false
     private var locked = false
     private var handlers: [(Bool) -> Void] = []
+    private var wakeHandlers: [() -> Void] = []
     private var observers: [(center: NotificationCenter, token: NSObjectProtocol)] = []
 
     deinit {
@@ -41,6 +42,11 @@ final class ScreenActivity {
         handlers.append(handler)
     }
 
+    /// Calls `handler` each time the screens wake, also when that is to the lock screen.
+    func onWake(_ handler: @escaping () -> Void) {
+        wakeHandlers.append(handler)
+    }
+
     func handle(_ event: Event) {
         switch event {
         case .slept: asleep = true
@@ -48,6 +54,7 @@ final class ScreenActivity {
         case .locked: locked = true
         case .unlocked: locked = false
         }
+        if event == .woke { wakeHandlers.forEach { $0() } }
         let isActive = !asleep && !locked
         guard isActive != self.isActive else { return }
         self.isActive = isActive

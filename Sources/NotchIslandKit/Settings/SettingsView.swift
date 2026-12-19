@@ -190,6 +190,8 @@ struct SettingsView: View {
 /// closes, so the form takes no memory the rest of the time.
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
+    /// Where the window was when it closed; it opens there again.
+    private var lastFrame: NSRect?
     private let settings: AppSettings
     private let launchAtLogin = LaunchAtLogin()
     private let hotKeyAvailable: () -> Bool
@@ -221,6 +223,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()
+            // Unless the display it was on is gone.
+            if let lastFrame, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(lastFrame) }) {
+                window.setFrameOrigin(lastFrame.origin)
+            }
             self.window = window
         }
         // The switch may have changed in System Settings since the window was last shown.
@@ -238,6 +244,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         previousApp?.activate()
         previousApp = nil
+        lastFrame = window?.frame
         // AppKit still uses the window until this returns.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.window?.isVisible == false else { return }

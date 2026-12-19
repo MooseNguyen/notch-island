@@ -326,3 +326,8 @@ func countChanges<Object: ObservableObject>(of object: Object, during work: () -
     observer.cancel()
     return count
 }
+
+/// A clock the test sets.
+final class TestClock {
+    var now = Date()
+}

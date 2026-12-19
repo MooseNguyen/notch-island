@@ -17,6 +17,7 @@ final class ClipboardService: ObservableObject {
     private let settings: AppSettings
     private let screen: ScreenActivity
     private let directory: URL
+    private let now: () -> Date
     private let imagesDirectory: URL
     private var history = ClipboardHistory()
     private var lastChangeCount: Int
@@ -30,12 +31,13 @@ final class ClipboardService: ObservableObject {
     private var pinnedFile: URL { directory.appendingPathComponent("pinned.json") }
 
     init(activities: LiveActivityCenter, settings: AppSettings, screen: ScreenActivity = ScreenActivity(),
-         directory: URL = SupportDirectory.folder("clipboard"), pasteboard: NSPasteboard = .general) {
+         directory: URL = SupportDirectory.folder("clipboard"), pasteboard: NSPasteboard = .general, now: @escaping () -> Date = Date.init) {
         self.pasteboard = pasteboard
         self.activities = activities
         self.settings = settings
         self.screen = screen
         self.directory = directory
+        self.now = now
         imagesDirectory = directory.appendingPathComponent("images", isDirectory: true)
         try? FileManager.default.createDirectory(at: imagesDirectory, withIntermediateDirectories: true)
         lastChangeCount = pasteboard.changeCount
@@ -47,6 +49,7 @@ final class ClipboardService: ObservableObject {
         deleteOrphanedImages()
         setPolling(screen.isActive)
         screen.onChange { [weak self] isActive in self?.setPolling(isActive) }
+        screen.onWake { [weak self] in self?.catchUpWithExpiry() }
     }
 
     deinit {
@@ -153,7 +156,7 @@ final class ClipboardService: ObservableObject {
         pollTimer?.invalidate()
         pollTimer = nil
         guard active else { return }
-        // A timer that came due while the Mac slept may not have fired yet.
+        // Nothing is read while a secret that has had its time is still there.
         expireSecrets()
         readPasteboard()
         let timer = Timer.scheduledTimer(withTimeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
@@ -238,11 +241,19 @@ final class ClipboardService: ObservableObject {
     /// When the next secret goes; nil without one.
     var secretExpiry: Date? { expiryTimer?.fireDate }
 
-    func expireSecrets(now: Date = Date()) {
-        let expired = history.expire(now: now)
+    private func expireSecrets() {
+        let expired = history.expire(now: now())
         guard !expired.isEmpty else { return }
         deleteFiles(of: expired)
         commit()
+    }
+
+    /// Timers stand still while the Mac sleeps, so the time left is worked out again on wake.
+    private func catchUpWithExpiry() {
+        expiryTimer?.invalidate()
+        expiryTimer = nil
+        expireSecrets()
+        scheduleExpiry()
     }
 
     private func scheduleExpiry() {

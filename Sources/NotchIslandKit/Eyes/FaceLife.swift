@@ -66,9 +66,11 @@ final class FaceLife {
     /// glances around.
     func run(following model: NotchViewModel) async {
         runs += 1
-        defer { runs += 1 }
+        let run = runs
+        // Unless a newer run has taken over: a cancelled one may end after the next has begun.
+        defer { if runs == run { runs += 1 } }
         self.model = model
-        followPointer(run: runs)
+        followPointer(run: run)
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(Double.random(in: 2.5...5)))
             guard !Task.isCancelled else { return }

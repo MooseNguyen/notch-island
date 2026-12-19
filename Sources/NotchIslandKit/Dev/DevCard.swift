@@ -76,10 +76,7 @@ struct DevCard: View {
                 HStack(spacing: 6) {
                     RepoBadges(repo: repo)
                 }
-                Text(repo.commitLine)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(1)
+                CommitLine(commit: repo.lastCommit)
                 latestRun
             }
         } else {
