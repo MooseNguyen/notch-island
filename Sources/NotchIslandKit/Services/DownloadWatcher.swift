@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Pure helpers for spotting in-progress browser downloads.
 enum DownloadScan {
@@ -52,22 +53,44 @@ enum SafariDownload {
 final class DownloadWatcher {
     private let activities: LiveActivityCenter
     private let directory: URL
+    private let openFolder: (URL) throws -> Int32
     private var source: DispatchSourceFileSystemObject?
     private var pollTimer: Timer?
     private var shownExample: LiveActivity?
     private var shownPartialName: String?
+    private let log = Logger(subsystem: "dev.notchisland.app", category: "downloads")
 
     static let pollInterval: TimeInterval = 1
 
     init(activities: LiveActivityCenter,
-         directory: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")) {
+         directory: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads"),
+         openFolder: @escaping (URL) throws -> Int32 = FolderAccess.open) {
         self.activities = activities
         self.directory = directory
+        self.openFolder = openFolder
     }
 
+    /// Returns at once: the first read of the folder happens in the background, because it waits
+    /// for as long as macOS's permission prompt is up.
     func start() {
-        let descriptor = open(directory.path, O_EVTONLY)
-        guard descriptor >= 0 else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self, directory, openFolder] in
+            let result = Result { try openFolder(directory) }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let descriptor):
+                    guard let self else {
+                        close(descriptor)
+                        return
+                    }
+                    self.watch(descriptor)
+                case .failure(let error):
+                    self?.log.error("Cannot watch the Downloads folder: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        }
+    }
+
+    private func watch(_ descriptor: Int32) {
         let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
         source.setEventHandler { [weak self] in self?.scan() }
         source.setCancelHandler { close(descriptor) }

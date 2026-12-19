@@ -331,3 +331,38 @@ func countChanges<Object: ObservableObject>(of object: Object, during work: () -
 final class TestClock {
     var now = Date()
 }
+
+/// Opens a folder only once `answer()` is called, as macOS does while its permission prompt is
+/// up. Gives up waiting after two seconds, so code that blocks the main thread fails the test
+/// and doesn't hang it.
+final class PromptedFolder {
+    private let answered = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var opened = false
+
+    var hasOpened: Bool { lock.withLock { opened } }
+
+    func open(_ folder: URL) throws -> Int32 {
+        _ = answered.wait(timeout: .now() + 2)
+        lock.withLock { opened = true }
+        return try FolderAccess.open(folder)
+    }
+
+    func answer() {
+        answered.signal()
+    }
+}
+
+/// Makes `folder` unreadable, or readable again so it can be deleted.
+func setReadable(_ readable: Bool, _ folder: URL) {
+    try! FileManager.default.setAttributes([.posixPermissions: readable ? 0o700 : 0], ofItemAtPath: folder.path)
+}
+
+/// Gives background work up to five seconds to make `condition` true.
+@MainActor
+func eventually(_ condition: () -> Bool) async throws -> Bool {
+    for _ in 0..<100 where !condition() {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return condition()
+}

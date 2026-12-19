@@ -168,6 +168,7 @@ Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 | Permission | Asked when | Used for |
 |---|---|---|
 | Calendars / Reminders | You press **Allow Access** in the Calendar tab | Today's agenda, meeting wing |
+| Desktop folder, or the folder you save screenshots to if macOS protects it | First launch (screenshot watcher) | Screenshot animation, new screenshots in the Tray |
 | Downloads folder | First launch (download watcher) | Download-in-progress wing |
 | Automation (Spotify, Music) | Only if the media adapter is unavailable: the first time you use the play buttons, or the card or Music tab shows while a player is open | Play/pause/skip and cover art |
 | Camera | You press **Show Camera** on the Mirror card | Mirror card on the Island tab |
