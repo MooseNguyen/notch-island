@@ -224,6 +224,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         // The switch may have changed in System Settings since the window was last shown.
         launchAtLogin.refresh()
+        mediaKeys.checkSoon()
         let frontmost = NSWorkspace.shared.frontmostApplication
         if frontmost?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             previousApp = frontmost
