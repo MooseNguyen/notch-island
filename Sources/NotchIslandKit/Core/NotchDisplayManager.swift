@@ -1,6 +1,5 @@
 import AppKit
 import Carbon
-import Combine
 
 /// Keeps one notch per display (or just one, per Settings), rebuilt when displays change,
 /// and owns what they share: the pointer monitor, and the toggle hotkey, which acts on the
@@ -15,7 +14,7 @@ final class NotchDisplayManager {
     }
     private var hotKey: HotKey?
     private var screenObserver: NSObjectProtocol?
-    private var settingObserver: AnyCancellable?
+    private var settingObserver: ValueObserver<Bool>?
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -36,9 +35,9 @@ final class NotchDisplayManager {
             guard let self else { return }
             self.rebuild(allDisplays: self.environment.settings.showOnAllDisplays)
         }
-        // @Published sends before the property changes, so use the value it sends.
-        settingObserver = environment.settings.$showOnAllDisplays.dropFirst().sink { [weak self] allDisplays in
-            DispatchQueue.main.async { self?.rebuild(allDisplays: allDisplays) }
+        let settings = environment.settings
+        settingObserver = ValueObserver({ settings.showOnAllDisplays }) { [weak self] allDisplays in
+            self?.rebuild(allDisplays: allDisplays)
         }
     }
 

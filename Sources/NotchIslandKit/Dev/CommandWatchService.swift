@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 
 /// Tells on the closed notch when a long command in a terminal ends. It looks for new commands
 /// every 10 s, and the kernel reports the end of each one. `ps`, the costly part, runs only when
@@ -23,7 +22,7 @@ final class CommandWatchService {
     private var inFlight = false
     /// Foreground processes of the last look, each already read with `ps`.
     private var seen: Set<Int32> = []
-    private var settingObserver: AnyCancellable?
+    private var settingObserver: ValueObserver<Bool>?
     /// How many commands the notice on screen stands for, and until when.
     private var notice = (count: 0, until: Date.distantPast)
 
@@ -52,10 +51,7 @@ final class CommandWatchService {
 
     func start() {
         screen.onChange { [weak self] _ in self?.update() }
-        settingObserver = settings.$commandAlerts.dropFirst().sink { [weak self] _ in
-            // The setting changes after this runs.
-            DispatchQueue.main.async { self?.update() }
-        }
+        settingObserver = ValueObserver({ [settings] in settings.commandAlerts }) { [weak self] _ in self?.update() }
         update()
     }
 

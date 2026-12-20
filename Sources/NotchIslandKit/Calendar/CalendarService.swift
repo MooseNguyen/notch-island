@@ -1,28 +1,30 @@
 import AppKit
 import EventKit
+import Observation
 import os
 
 /// Today's events and reminders from EventKit. Never prompts at launch: access is
 /// requested only when the user presses the button in the Calendar tab.
-final class CalendarService: ObservableObject {
-    @Published private(set) var auth: CalendarAuth
-    @Published private(set) var events: [EventSnapshot] = []
-    @Published private(set) var reminders: [ReminderSnapshot] = []
-    @Published private(set) var now = Date()
+@Observable
+final class CalendarService {
+    private(set) var auth: CalendarAuth
+    private(set) var events: [EventSnapshot] = []
+    private(set) var reminders: [ReminderSnapshot] = []
+    private(set) var now = Date()
     /// The month shown in the Calendar tab and the day picked in it.
-    @Published private(set) var displayedMonth = Date()
-    @Published private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
-    @Published private(set) var selectedEvents: [EventSnapshot] = []
+    private(set) var displayedMonth = Date()
+    private(set) var selectedDay = Calendar.current.startOfDay(for: Date())
+    private(set) var selectedEvents: [EventSnapshot] = []
     /// Start-of-day dates in the displayed month that have at least one event.
-    @Published private(set) var eventDays: Set<Date> = []
+    private(set) var eventDays: Set<Date> = []
 
     static let refreshInterval: TimeInterval = 30
 
     private let store = EKEventStore()
     private let activities: LiveActivityCenter
-    private var timer: Timer?
-    private var storeObserver: NSObjectProtocol?
-    private var loadedDay = Date.distantPast
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var storeObserver: NSObjectProtocol?
+    @ObservationIgnored private var loadedDay = Date.distantPast
     private let log = Logger(subsystem: "dev.notchisland.app", category: "calendar")
 
     init(activities: LiveActivityCenter) {

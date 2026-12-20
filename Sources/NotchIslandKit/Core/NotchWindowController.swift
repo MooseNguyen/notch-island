@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import SwiftUI
 
 /// Owns one display's notch panel: positions it on that display, turns pointer events into
@@ -11,8 +10,8 @@ final class NotchWindowController {
     private let panel: NotchPanel
     private var pendingHover: DispatchWorkItem?
     private var swipe = SwipeAccumulator()
-    private var eyesObserver: AnyCancellable?
-    private var hudObserver: AnyCancellable?
+    private var eyesObserver: ValueObserver<Bool>?
+    private var hudObserver: ValueObserver<Bool>?
     private(set) var screen: NSScreen
     /// Set once the pointer is over the open notch, so a hotkey/menu open isn't closed by a twitch.
     private var enteredSinceOpen = false
@@ -36,10 +35,14 @@ final class NotchWindowController {
         layout()
         panel.orderFrontRegardless()
 
-        eyesObserver = environment.settings.$eyesEnabled.sink { [weak self] enabled in
+        let settings = environment.settings
+        model.eyesEnabled = settings.eyesEnabled
+        eyesObserver = ValueObserver({ settings.eyesEnabled }) { [weak self] enabled in
             self?.model.eyesEnabled = enabled
         }
-        hudObserver = environment.hud.$visible.map { $0 != nil }.removeDuplicates().sink { [weak self] visible in
+        let hud = environment.hud
+        model.hudVisible = hud.visible != nil
+        hudObserver = ValueObserver({ hud.visible != nil }) { [weak self] visible in
             self?.model.hudVisible = visible
         }
     }

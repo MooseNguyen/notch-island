@@ -1,5 +1,5 @@
 import AppKit
-import Combine
+import Observation
 
 /// GitHub Actions runs of the Dev folder's repositories, read through the GitHub CLI so the
 /// app never holds a token.
@@ -7,32 +7,35 @@ import Combine
 /// It looks every 20 s while something builds, every 30 s while a CI card is on screen and
 /// every 2 minutes otherwise (only while "Watch CI in the background" is on), and never while
 /// the screens sleep or are locked. Every command runs off the main thread.
-final class CIService: ObservableObject {
-    @Published private(set) var phase: CIPhase = .loading
+@Observable
+final class CIService {
+    private(set) var phase: CIPhase = .loading
     /// Your open pull requests and review requests, read with every full look.
-    @Published private(set) var prPhase: PRPhase = .loading
+    private(set) var prPhase: PRPhase = .loading
     /// Rows waiting for the second click of a re-run.
-    @Published private(set) var confirmation = StopConfirmation()
-    @Published private(set) var now = Date()
-    @Published private(set) var rerunning: Set<Int> = []
-    @Published private(set) var rerunFailed: Set<Int> = []
+    private(set) var confirmation = StopConfirmation()
+    private(set) var now = Date()
+    private(set) var rerunning: Set<Int> = []
+    private(set) var rerunFailed: Set<Int> = []
 
     private let settings: AppSettings
     private let activities: LiveActivityCenter
     private let screen: ScreenActivity
     private let queue = DispatchQueue(label: "dev.notchisland.ci", qos: .utility)
-    private var viewers = ViewerCount()
-    private var timer: Timer?
-    private var inFlight = false
+    @ObservationIgnored private var viewers = ViewerCount()
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var inFlight = false
     /// Last runs per repository slug, kept when a later call for that repository fails.
+    /// Observed: the running time a card expects comes from it.
     private var runsByRepo: [String: [CIRun]] = [:]
-    private var runWatch = CIRunWatch()
-    private var reviewWatch = PRReviewWatch()
-    private var settingsObservers: [AnyCancellable] = []
+    @ObservationIgnored private var runWatch = CIRunWatch()
+    @ObservationIgnored private var reviewWatch = PRReviewWatch()
+    @ObservationIgnored private var watchObserver: ValueObserver<Bool>?
+    @ObservationIgnored private var folderObserver: ValueObserver<[String]>?
     /// When every repository was last asked; between full looks only building ones are.
-    private var lastFullLook = Date.distantPast
+    @ObservationIgnored private var lastFullLook = Date.distantPast
     /// The GitHub repository of each folder, read once. Touched only on `queue`.
-    private var remotes: [URL: GitHubRepo?] = [:]
+    @ObservationIgnored private var remotes: [URL: GitHubRepo?] = [:]
 
     init(settings: AppSettings, activities: LiveActivityCenter, screen: ScreenActivity) {
         self.settings = settings
@@ -45,18 +48,12 @@ final class CIService: ObservableObject {
     /// Starts watching in the background (if the setting is on) and follows sleep and lock.
     func start() {
         screen.onChange { [weak self] _ in self?.pollingConditionsChanged() }
-        settingsObservers = [
-            settings.$ciWatchInBackground.dropFirst().sink { [weak self] watches in
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    if !watches { self.activities.clearFinished(keeping: FinishedWork(sessions: self.activities.finished.sessions)) }
-                    self.pollingConditionsChanged()
-                }
-            },
-            settings.$devFolders.dropFirst().sink { [weak self] _ in
-                DispatchQueue.main.async { self?.refresh() }
-            },
-        ]
+        watchObserver = ValueObserver({ [settings] in settings.ciWatchInBackground }) { [weak self] watches in
+            guard let self else { return }
+            if !watches { self.activities.clearFinished(keeping: FinishedWork(sessions: self.activities.finished.sessions)) }
+            self.pollingConditionsChanged()
+        }
+        folderObserver = ValueObserver({ [settings] in settings.devFolders }) { [weak self] _ in self?.refresh() }
         refresh()
     }
 

@@ -1,14 +1,16 @@
 import AppKit
+import Observation
 import os
 
 /// Records clipboard history by polling the pasteboard's change count. The poll rests while
 /// the screens sleep or are locked; secrets have their own timer, so they still expire then.
-final class ClipboardService: ObservableObject {
-    @Published private(set) var items: [ClipboardItem] = []
+@Observable
+final class ClipboardService {
+    private(set) var items: [ClipboardItem] = []
     /// When false, copies are not recorded (for example while handling sensitive data).
-    @Published var isRecording = true
+    var isRecording = true
     /// How many entries `undoRemoval` would bring back; 0 when it is too late.
-    @Published private(set) var undoableCount = 0
+    private(set) var undoableCount = 0
 
     static let pollInterval: TimeInterval = 0.6
     /// Enough for a card (60 points high) on a Retina display.
@@ -21,14 +23,14 @@ final class ClipboardService: ObservableObject {
     private let directory: URL
     private let now: () -> Date
     private let imagesDirectory: URL
-    private var history = ClipboardHistory()
-    private var lastChangeCount: Int
-    private var pollTimer: Timer?
-    private var expiryTimer: Timer?
+    @ObservationIgnored private var history = ClipboardHistory()
+    @ObservationIgnored private var lastChangeCount: Int
+    @ObservationIgnored private var pollTimer: Timer?
+    @ObservationIgnored private var expiryTimer: Timer?
     /// The pinned entries in `pinnedFile`; nil until it is read or written.
-    private var savedPins: [ClipboardItem]?
+    @ObservationIgnored private var savedPins: [ClipboardItem]?
     /// Entries just removed; their image files are kept until this is final.
-    private lazy var undo = PendingUndo<(items: [ClipboardItem], pinnedAt: Int?)>(seconds: undoSeconds) { [weak self] removed in
+    @ObservationIgnored private lazy var undo = PendingUndo<(items: [ClipboardItem], pinnedAt: Int?)>(seconds: undoSeconds) { [weak self] removed in
         self?.deleteFiles(of: removed.items)
         self?.undoableCount = 0
     }

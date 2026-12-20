@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Observation
 
 /// Cumulative CPU ticks across all cores.
 struct CPUTicks: Equatable {
@@ -56,19 +57,20 @@ struct ThermalLevel: Equatable {
 }
 
 /// CPU, memory and network use, sampled only while someone is looking.
-final class SystemStats: ObservableObject {
-    @Published private(set) var cpuPercent = 0
-    @Published private(set) var memoryUsed: UInt64 = 0
-    @Published private(set) var thermal = ThermalLevel(ProcessInfo.processInfo.thermalState)
-    @Published private(set) var network = NetworkRate(download: 0, upload: 0)
+@Observable
+final class SystemStats {
+    private(set) var cpuPercent = 0
+    private(set) var memoryUsed: UInt64 = 0
+    private(set) var thermal = ThermalLevel(ProcessInfo.processInfo.thermalState)
+    private(set) var network = NetworkRate(download: 0, upload: 0)
     let memoryTotal = ProcessInfo.processInfo.physicalMemory
 
     static let interval: TimeInterval = 2
 
-    private var previous: CPUTicks?
-    private var previousNetwork: (counters: [UInt16: NetworkCounters], at: TimeInterval)?
-    private var timer: Timer?
-    private var viewers = 0
+    @ObservationIgnored private var previous: CPUTicks?
+    @ObservationIgnored private var previousNetwork: (counters: [UInt16: NetworkCounters], at: TimeInterval)?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var viewers = 0
 
     func beginWatching() {
         viewers += 1

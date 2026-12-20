@@ -3,8 +3,8 @@ import SwiftUI
 /// The Island's Now Playing card: cover, song and play/pause/skip, and the output device as
 /// a menu. Clicking the song opens the Music tab.
 struct NowPlayingCard: View {
-    @ObservedObject var nowPlaying: NowPlayingService
-    @ObservedObject var audio: AudioOutputService
+    let nowPlaying: NowPlayingService
+    let audio: AudioOutputService
     let onOpen: () -> Void
 
     var body: some View {
@@ -94,7 +94,7 @@ struct Cover: View {
 /// Previous, play/pause, next, and (in the Music tab) stop. Buttons the player doesn't
 /// accept are dimmed.
 struct TransportControls: View {
-    @ObservedObject var nowPlaying: NowPlayingService
+    let nowPlaying: NowPlayingService
     let track: NowPlayingTrack
     let compact: Bool
     @Environment(\.react) private var react
@@ -134,7 +134,7 @@ struct AutomationNotice: View {
 
 /// The sound output device, as a menu.
 struct OutputMenu: View {
-    @ObservedObject var audio: AudioOutputService
+    let audio: AudioOutputService
 
     var body: some View {
         let current = audio.devices.first { $0.id == audio.currentID }

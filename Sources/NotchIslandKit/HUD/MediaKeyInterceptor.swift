@@ -1,5 +1,5 @@
 import AppKit
-import Combine
+import Observation
 
 /// How often to look for the Accessibility permission while it is missing; macOS sends no
 /// notification. Often at first, when someone may be in System Settings, then rarely.
@@ -11,23 +11,24 @@ enum PermissionPolling {
 
 /// Takes the volume and brightness keys before macOS does, so its overlay never appears.
 /// It subscribes to system-defined events only: typed keys never reach it.
-final class MediaKeyInterceptor: ObservableObject {
+@Observable
+final class MediaKeyInterceptor {
     enum State: Equatable {
         case off, needsPermission, active
     }
 
-    @Published private(set) var state: State = .off
+    private(set) var state: State = .off
 
     private static let eventMask = CGEventMask(1) << CGEventMask(NSEvent.EventType.systemDefined.rawValue)
 
     private let handle: (MediaKeyEvent) -> Bool
-    private var filter = MediaKeyFilter()
-    private var tap: CFMachPort?
-    private var source: CFRunLoopSource?
-    private var permissionTimer: Timer?
+    @ObservationIgnored private var filter = MediaKeyFilter()
+    @ObservationIgnored private var tap: CFMachPort?
+    @ObservationIgnored private var source: CFRunLoopSource?
+    @ObservationIgnored private var permissionTimer: Timer?
     /// When the wait began, or was last hurried up (system uptime).
-    private var waitingSince: TimeInterval = 0
-    private var settingsObserver: AnyCancellable?
+    @ObservationIgnored private var waitingSince: TimeInterval = 0
+    @ObservationIgnored private var settingsObserver: ValueObserver<Bool>?
 
     /// - Parameter handle: applies a press; false returns the key to macOS.
     init(handle: @escaping (MediaKeyEvent) -> Bool) {
@@ -38,12 +39,12 @@ final class MediaKeyInterceptor: ObservableObject {
 
     /// Follows the settings from now on. Never asks for the permission by itself.
     func start(settings: AppSettings) {
-        settingsObserver = settings.$hudEnabled
-            .combineLatest(settings.$hidesSystemHUD) { $0 && $1 }
-            .removeDuplicates()
-            .sink { [weak self] wanted in
-                if wanted { self?.turnOn() } else { self?.turnOff() }
-            }
+        let wanted = { settings.hudEnabled && settings.hidesSystemHUD }
+        let follow: (Bool) -> Void = { [weak self] wanted in
+            if wanted { self?.turnOn() } else { self?.turnOff() }
+        }
+        follow(wanted())
+        settingsObserver = ValueObserver(wanted, onChange: follow)
     }
 
     /// Shows the macOS prompt that leads to the Accessibility list (nothing once allowed).

@@ -1,20 +1,21 @@
 import AppKit
-import Combine
+import Observation
 import os
 
 /// Runs the Pomodoro clock while active and mirrors it in the notch wings.
-final class PomodoroService: ObservableObject {
-    @Published private(set) var state: Pomodoro
-    @Published private(set) var now = Date()
+@Observable
+final class PomodoroService {
+    private(set) var state: Pomodoro
+    private(set) var now = Date()
     /// Completed focus sessions per day, saved to disk.
-    @Published private(set) var history: FocusHistory
+    private(set) var history: FocusHistory
 
     private let activities: LiveActivityCenter
     private let settings: AppSettings
     /// The system sound played when a phase runs out.
     static let alertSound = "Glass"
-    private var timer: Timer?
-    private var settingsObservers: Set<AnyCancellable> = []
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lengthObserver: ValueObserver<[Int]>?
     private let historyStore: FocusHistoryStore
 
     init(settings: AppSettings, activities: LiveActivityCenter, historyStore: FocusHistoryStore = .standard) {
@@ -24,8 +25,10 @@ final class PomodoroService: ObservableObject {
         history = historyStore.load()
         state = Pomodoro(focusMinutes: settings.focusMinutes, breakMinutes: settings.breakMinutes)
         // New durations apply from the next phase that starts.
-        settings.$focusMinutes.sink { [weak self] in self?.state.focusMinutes = $0 }.store(in: &settingsObservers)
-        settings.$breakMinutes.sink { [weak self] in self?.state.breakMinutes = $0 }.store(in: &settingsObservers)
+        lengthObserver = ValueObserver({ [settings.focusMinutes, settings.breakMinutes] }) { [weak self] _ in
+            self?.state.focusMinutes = settings.focusMinutes
+            self?.state.breakMinutes = settings.breakMinutes
+        }
     }
 
     var remaining: TimeInterval { state.remaining(now: now) }

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import os
 import ServiceManagement
 
@@ -32,7 +33,8 @@ final class MainAppLoginItem: LoginItemRegistry {
 
 /// The "Open at login" switch. The system is the source of truth, so the switch follows
 /// changes made in System Settings once `refresh()` runs.
-final class LaunchAtLogin: ObservableObject {
+@Observable
+final class LaunchAtLogin {
     enum Problem: Equatable {
         case needsApproval, failed
 
@@ -44,8 +46,8 @@ final class LaunchAtLogin: ObservableObject {
         }
     }
 
-    @Published private(set) var isEnabled = false
-    @Published private(set) var problem: Problem?
+    private(set) var isEnabled = false
+    private(set) var problem: Problem?
 
     private let registry: LoginItemRegistry
     private let log = Logger(subsystem: "dev.notchisland.app", category: "login-item")

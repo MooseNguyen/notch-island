@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import os
 
 /// What is playing, in any app. The main source is `MediaRemoteSource` (every player,
@@ -8,20 +9,22 @@ import os
 /// (Automation). Scripts only run against a player that is already open, so a command never
 /// launches it, and before the user has said yes they only run on a click or while the
 /// Now Playing card or Music tab is showing, never out of the blue.
-final class NowPlayingService: ObservableObject {
-    @Published private(set) var track: NowPlayingTrack?
-    @Published private(set) var artwork: NSImage?
+@Observable
+final class NowPlayingService {
+    private(set) var track: NowPlayingTrack?
+    private(set) var artwork: NSImage?
     /// Set when the user has refused Automation for the shown player.
-    @Published private(set) var deniedPlayer: MusicPlayer?
+    private(set) var deniedPlayer: MusicPlayer?
 
     private let activities: LiveActivityCenter
-    private var state = NowPlayingState()
-    private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var state = NowPlayingState()
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// The song whose cover the Apple Events fallback shows or is fetching.
-    private var artworkKey: String?
+    @ObservationIgnored private var artworkKey: String?
     /// The same for covers sent by the adapter.
-    private var coverFilter = CoverFilter()
-    private var viewers = ViewerCount()
+    @ObservationIgnored private var coverFilter = CoverFilter()
+    @ObservationIgnored private var viewers = ViewerCount()
+    /// Observed: the music views say and offer less without it.
     private var mediaRemote: MediaRemoteSource?
     /// NSAppleScript and the permission check block; they run here, one at a time.
     private let queue = DispatchQueue(label: "dev.notchisland.nowplaying")

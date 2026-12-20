@@ -1,21 +1,23 @@
 import AppKit
+import Observation
 import os
 
 /// Checks GitHub Releases for a newer version: on its own once a day in release builds (if
 /// the Settings switch is on), or when asked. Only the request itself is sent; the app never
 /// downloads or installs anything, it opens the Releases page.
-final class UpdateService: ObservableObject {
+@Observable
+final class UpdateService {
     typealias Fetch = (@escaping (Data?) -> Void) -> Void
 
-    @Published private(set) var status: UpdateStatus = .idle
+    private(set) var status: UpdateStatus = .idle
     let build: BuildInfo
 
     private let settings: AppSettings
     private let activities: LiveActivityCenter
     private let defaults: UserDefaults
     private let fetch: Fetch
-    private var timer: Timer?
-    private var lastFailure: Date?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastFailure: Date?
     private let log = Logger(subsystem: "dev.notchisland.app", category: "updates")
 
     private enum Key {

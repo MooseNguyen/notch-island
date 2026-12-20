@@ -4,19 +4,19 @@ import SwiftUI
 /// finished CI builds and Claude sessions beside them), or the volume or brightness strip while it shows.
 struct ClosedNotchContent: View {
     let model: NotchViewModel
-    @ObservedObject private var activities: LiveActivityCenter
+    private let activities: LiveActivityCenter
     private let hud: HUDService
     private let agents: AgentService
-    @ObservedObject private var nowPlaying: NowPlayingService
-    @ObservedObject private var airDrop: AirDropSender
+    private let nowPlaying: NowPlayingService
+    private let airDrop: AirDropSender
 
     init(model: NotchViewModel, environment: AppEnvironment) {
         self.model = model
-        _activities = ObservedObject(wrappedValue: environment.activities)
+        activities = environment.activities
         hud = environment.hud
         agents = environment.agents
-        _nowPlaying = ObservedObject(wrappedValue: environment.nowPlaying)
-        _airDrop = ObservedObject(wrappedValue: environment.airDrop)
+        nowPlaying = environment.nowPlaying
+        airDrop = environment.airDrop
     }
 
     private var wingActivity: LiveActivity? {

@@ -3,8 +3,8 @@ import SwiftUI
 /// The Island's summary of the Dev tab: the first listening ports, the most recently
 /// changed repository and the latest CI run. The arrow opens the full Dev tab.
 struct DevCard: View {
-    @ObservedObject var service: DevService
-    @ObservedObject var ci: CIService
+    let service: DevService
+    let ci: CIService
     let onOpenDev: () -> Void
 
     var body: some View {

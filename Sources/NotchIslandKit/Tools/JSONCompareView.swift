@@ -9,7 +9,7 @@ enum JSONComparison: Equatable {
 
 /// Two JSON editors, A and B, and their differences side by side.
 struct JSONCompareView: View {
-    @ObservedObject var drafts: ToolDrafts
+    @Bindable var drafts: ToolDrafts
     @Environment(\.react) private var react
     /// The difference last jumped to, as an index in `JSONDiff.differences`.
     @State private var current: Int?

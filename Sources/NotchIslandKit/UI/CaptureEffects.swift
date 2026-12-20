@@ -22,7 +22,7 @@ extension LiveActivityCenter.EdgeLight.Cause {
 
 /// Each capture, and each build or session that finishes, runs a light around the edge of the notch. Nothing is drawn or animated in between.
 struct EdgeLight: View {
-    @ObservedObject var activities: LiveActivityCenter
+    let activities: LiveActivityCenter
     let rim: NotchShape
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -62,7 +62,7 @@ struct EdgeLight: View {
 
 /// A screenshot flashes the closed notch, like a camera.
 struct CaptureFlash: View {
-    @ObservedObject var activities: LiveActivityCenter
+    let activities: LiveActivityCenter
     let shape: NotchShape
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

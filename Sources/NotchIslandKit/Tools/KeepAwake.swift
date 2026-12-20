@@ -1,10 +1,12 @@
 import Foundation
 import IOKit.pwr_mgt
+import Observation
 
 /// Prevents the display from sleeping while enabled.
-final class KeepAwake: ObservableObject {
-    @Published private(set) var isOn = false
-    private var assertionID: IOPMAssertionID = 0
+@Observable
+final class KeepAwake {
+    private(set) var isOn = false
+    @ObservationIgnored private var assertionID: IOPMAssertionID = 0
 
     func toggle() {
         isOn ? disable() : enable()

@@ -1,8 +1,10 @@
 import Foundation
+import Observation
 import os
 
 /// The snippet library and its file. The file is read once at launch and written on each change.
-final class SnippetStore: ObservableObject {
+@Observable
+final class SnippetStore {
     enum Problem: Equatable {
         /// The file couldn't be read; it was set aside under this name.
         case setAside(String)
@@ -10,12 +12,12 @@ final class SnippetStore: ObservableObject {
         case notSaved
     }
 
-    @Published private(set) var library = SnippetLibrary()
-    @Published private(set) var problem: Problem?
+    private(set) var library = SnippetLibrary()
+    private(set) var problem: Problem?
 
     private let file: URL
     /// False while an unreadable file is still in place: writing would destroy it.
-    private var canWrite = true
+    @ObservationIgnored private var canWrite = true
     private let log = Logger(subsystem: "dev.notchisland.app", category: "snippets")
 
     init(directory: URL = SupportDirectory.root) {
@@ -72,14 +74,15 @@ final class SnippetStore: ObservableObject {
 
 /// Where the user is in the Clipboard tab. Lives on the environment, so closing the notch
 /// keeps the open folder and a half-written snippet.
-final class ClipboardTabState: ObservableObject {
+@Observable
+final class ClipboardTabState {
     enum Section: Hashable {
         case history, snippets
     }
 
-    @Published var section = Section.history
+    var section = Section.history
     /// nil: all snippets.
-    @Published var folderID: UUID?
+    var folderID: UUID?
     /// The snippet being written or edited.
-    @Published var draft: Snippet?
+    var draft: Snippet?
 }

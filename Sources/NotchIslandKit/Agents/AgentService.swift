@@ -1,40 +1,41 @@
 import AppKit
-import Combine
+import Observation
 
 /// Claude Code sessions on this Mac, read from the files Claude keeps. Nothing is polled:
 /// FSEvents reports a changed session and the kernel reports one whose process ended. The
 /// stored chats, which are large, are read only while the Agents tab is open.
-final class AgentService: ObservableObject {
+@Observable
+final class AgentService {
     /// Open sessions: waiting ones first, then running ones.
-    @Published private(set) var live: [AgentSession] = []
-    @Published private(set) var recent: [AgentSession] = []
+    private(set) var live: [AgentSession] = []
+    private(set) var recent: [AgentSession] = []
     /// How many sessions the closed notch shows as running; 0 with the setting off.
-    @Published private(set) var runningCount = 0
+    private(set) var runningCount = 0
     /// How many sessions the closed notch shows as waiting for the user; 0 with the setting off.
-    @Published private(set) var waitingCount = 0
-    @Published private(set) var hasLoaded = false
-    @Published private(set) var isUnreadable = false
+    private(set) var waitingCount = 0
+    private(set) var hasLoaded = false
+    private(set) var isUnreadable = false
 
     private let settings: AppSettings
     private let activities: LiveActivityCenter
-    private var watch = AgentWatch()
+    @ObservationIgnored private var watch = AgentWatch()
     private let sessionsFolder: URL
     private let reader: LiveSessionReader
     /// Touched only on `queue`.
     private let chats: StoredChatReader
     private let queue = DispatchQueue(label: "dev.notchisland.agents", qos: .utility)
-    private var viewers = ViewerCount()
-    private var watcher: FolderWatcher?
-    private var exits: [Int32: DispatchSourceProcess] = [:]
-    private var inFlight = false
-    private var changedInFlight = false
-    private var settingObserver: AnyCancellable?
+    @ObservationIgnored private var viewers = ViewerCount()
+    @ObservationIgnored private var watcher: FolderWatcher?
+    @ObservationIgnored private var exits: [Int32: DispatchSourceProcess] = [:]
+    @ObservationIgnored private var inFlight = false
+    @ObservationIgnored private var changedInFlight = false
+    @ObservationIgnored private var settingObserver: ValueObserver<Bool>?
     /// The system sound played when a session starts waiting, and once more if it isn't answered.
     private static let waitingSound = "Ping"
     private let reminderDelay: TimeInterval
     private let playSound: () -> Void
     /// One per waiting session that hasn't been reminded of yet.
-    private var reminders: [String: DispatchWorkItem] = [:]
+    @ObservationIgnored private var reminders: [String: DispatchWorkItem] = [:]
 
     init(settings: AppSettings, activities: LiveActivityCenter, home: URL = FileManager.default.homeDirectoryForCurrentUser,
          reminderDelay: TimeInterval = AgentWatch.reminderDelay, playSound: @escaping () -> Void = { NSSound(named: AgentService.waitingSound)?.play() }) {
@@ -53,15 +54,10 @@ final class AgentService: ObservableObject {
     }
 
     func start() {
-        settingObserver = settings.$agentsBesideEyes.dropFirst().sink { [weak self] _ in
-            // The setting changes after this runs.
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if !self.settings.agentsBesideEyes {
-                    self.activities.clearFinished(keeping: FinishedWork(builds: self.activities.finished.builds))
-                }
-                self.updateWatching()
-            }
+        settingObserver = ValueObserver({ [settings] in settings.agentsBesideEyes }) { [weak self] shown in
+            guard let self else { return }
+            if !shown { self.activities.clearFinished(keeping: FinishedWork(builds: self.activities.finished.builds)) }
+            self.updateWatching()
         }
         updateWatching()
     }

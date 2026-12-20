@@ -1,6 +1,6 @@
 import AppKit
-import Combine
 import Darwin
+import Observation
 import os
 
 struct RepoSnapshot: Identifiable, Equatable {
@@ -17,19 +17,20 @@ struct RepoSnapshot: Identifiable, Equatable {
 
 /// Listening ports, terminal commands, containers and git repositories for the Dev tab. Polls only while the tab is visible;
 /// every command runs off the main thread.
-final class DevService: ObservableObject {
-    @Published private(set) var ports: [ListeningPort] = []
+@Observable
+final class DevService {
+    private(set) var ports: [ListeningPort] = []
     /// Commands running in terminals; nil until the first look.
-    @Published private(set) var jobs: [TerminalJob]?
-    @Published private(set) var containers = ContainersPhase.loading
-    @Published private(set) var repos: [RepoSnapshot] = []
-    @Published private(set) var folderExists = true
-    @Published private(set) var pulling: Set<URL> = []
-    @Published private(set) var pullFailed: Set<URL> = []
+    private(set) var jobs: [TerminalJob]?
+    private(set) var containers = ContainersPhase.loading
+    private(set) var repos: [RepoSnapshot] = []
+    private(set) var folderExists = true
+    private(set) var pulling: Set<URL> = []
+    private(set) var pullFailed: Set<URL> = []
     /// Rows whose stop request was refused or failed.
-    @Published private(set) var stopFailed: Set<String> = []
-    @Published private(set) var confirmation = StopConfirmation()
-    @Published private(set) var now = Date()
+    private(set) var stopFailed: Set<String> = []
+    private(set) var confirmation = StopConfirmation()
+    private(set) var now = Date()
 
     static let portInterval: TimeInterval = 3
     static let containerInterval: TimeInterval = 5
@@ -40,27 +41,25 @@ final class DevService: ObservableObject {
     private let queue = DispatchQueue(label: "dev.notchisland.devtab", qos: .utility)
     /// Its own queue: a Docker that doesn't answer must not hold up the rest.
     private let dockerQueue = DispatchQueue(label: "dev.notchisland.devtab.docker", qos: .utility)
-    private var timers: [Timer] = []
-    private var folderObserver: AnyCancellable?
-    private var portsInFlight = false
-    private var reposInFlight = false
-    private var jobsInFlight = false
-    private var containersInFlight = false
+    @ObservationIgnored private var timers: [Timer] = []
+    @ObservationIgnored private var folderObserver: ValueObserver<[String]>?
+    @ObservationIgnored private var portsInFlight = false
+    @ObservationIgnored private var reposInFlight = false
+    @ObservationIgnored private var jobsInFlight = false
+    @ObservationIgnored private var containersInFlight = false
     private let log = Logger(subsystem: "dev.notchisland.app", category: "dev")
 
     /// - Parameter dockerCandidates: where to look for the `docker` command, in order.
     init(settings: AppSettings, dockerCandidates: [String] = DockerPS.candidates(home: NSHomeDirectory())) {
         self.settings = settings
         self.dockerCandidates = dockerCandidates
-        folderObserver = settings.$devFolders.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.refreshRepos() }
-        }
+        folderObserver = ValueObserver({ settings.devFolders }) { [weak self] _ in self?.refreshRepos() }
     }
 
     var folderURLs: [URL] { settings.devFolders.map { URL(fileURLWithPath: $0, isDirectory: true) } }
 
     /// Call when the tab appears or disappears.
-    private var viewers = ViewerCount()
+    @ObservationIgnored private var viewers = ViewerCount()
 
     func setVisible(_ visible: Bool) {
         switch viewers.set(visible) {

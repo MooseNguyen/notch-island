@@ -1,8 +1,8 @@
 // Foundation helpers live in their own file: importing Foundation next to Testing needs a
 // cross-import overlay that the Command Line Tools toolchain does not ship.
 import AppKit
-import Combine
 import Foundation
+import Observation
 @testable import NotchIslandKit
 
 func makeTemporaryDirectory() -> URL {
@@ -318,13 +318,12 @@ func githubURL(_ run: Int) -> URL {
     URL(string: "https://github.com/o/r/actions/runs/\(run)")!
 }
 
-/// How many times `object` announces a change while `work` runs.
-func countChanges<Object: ObservableObject>(of object: Object, during work: () -> Void) -> Int {
-    var count = 0
-    let observer = object.objectWillChange.sink { _ in count += 1 }
+/// Whether `work` changes what a view that reads `value` depends on.
+func isChange(in value: () -> some Any, by work: () -> Void) -> Bool {
+    let changed = Flag()
+    _ = withObservationTracking(value) { changed.isSet = true }
     work()
-    observer.cancel()
-    return count
+    return changed.isSet
 }
 
 /// A clock the test sets.
@@ -415,4 +414,10 @@ func pinImage(inClipboard directory: URL) -> URL {
     let item = ClipboardItem(content: .image(fileName: file.lastPathComponent), date: Date(), pinned: true)
     try? JSONEncoder().encode([item]).write(to: directory.appendingPathComponent("pinned.json"))
     return file
+}
+
+/// Lets everything already waiting on the main queue run.
+@MainActor
+func mainQueueTurn() async {
+    await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
 }

@@ -1,6 +1,7 @@
 import Foundation
 import IOKit
 import IOKit.ps
+import Observation
 
 /// Battery state parsed from an IOKit power-source description.
 struct PowerSnapshot: Equatable {
@@ -35,14 +36,15 @@ enum BatteryHealth {
 }
 
 /// Publishes battery state and posts a short wing when the charger is plugged or unplugged.
-final class PowerService: ObservableObject {
+@Observable
+final class PowerService {
     /// Published only when it changes, so an unchanged reading redraws nothing.
-    @Published private(set) var snapshot: PowerSnapshot?
+    private(set) var snapshot: PowerSnapshot?
     /// Hears about every reading after the first, changed or not.
-    var onReading: ((PowerSnapshot) -> Void)?
+    @ObservationIgnored var onReading: ((PowerSnapshot) -> Void)?
 
     private let activities: LiveActivityCenter
-    private var runLoopSource: CFRunLoopSource?
+    @ObservationIgnored private var runLoopSource: CFRunLoopSource?
 
     static let plugEventSeconds: TimeInterval = 3.5
 

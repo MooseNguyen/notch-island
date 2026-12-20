@@ -1,4 +1,4 @@
-import Combine
+import Foundation
 import Foundation
 
 enum BatteryAlert: Equatable {
@@ -64,19 +64,25 @@ struct BatteryAlerts {
 /// Mac finishes charging. While on, Bluetooth is read every 5 minutes in the background.
 final class BatteryAlertService {
     private var alerts: BatteryAlerts
-    private var observers: Set<AnyCancellable> = []
+    private var settingObserver: ValueObserver<Bool>?
 
     init(power: PowerService, bluetooth: BluetoothService, settings: AppSettings, activities: LiveActivityCenter) {
         alerts = BatteryAlerts(lowPercent: settings.batteryAlertPercent)
-        settings.$batteryAlertPercent.sink { [weak self] in self?.alerts.lowPercent = $0 }.store(in: &observers)
         let post: (BatteryAlert?) -> Void = { alert in
             guard let alert, settings.batteryAlerts else { return }
             activities.post(.batteryAlert(alert), duration: BatteryAlert.displaySeconds)
         }
         // Every reading counts, not only changed ones: the level to warn at may have moved.
-        power.onReading = { [weak self] snapshot in post(self?.alerts.update(mac: snapshot)) }
-        bluetooth.onReading = { [weak self] devices in post(self?.alerts.update(devices: devices).first) }
+        power.onReading = { [weak self] snapshot in
+            self?.alerts.lowPercent = settings.batteryAlertPercent
+            post(self?.alerts.update(mac: snapshot))
+        }
+        bluetooth.onReading = { [weak self] devices in
+            self?.alerts.lowPercent = settings.batteryAlertPercent
+            post(self?.alerts.update(devices: devices).first)
+        }
         if let snapshot = power.snapshot { post(alerts.update(mac: snapshot)) }
-        settings.$batteryAlerts.sink { bluetooth.setBackgroundPolling($0) }.store(in: &observers)
+        bluetooth.setBackgroundPolling(settings.batteryAlerts)
+        settingObserver = ValueObserver({ settings.batteryAlerts }) { bluetooth.setBackgroundPolling($0) }
     }
 }

@@ -1,17 +1,19 @@
 import Foundation
+import Observation
 
 /// Collects activities from every feature and publishes the one the closed notch shows.
-final class LiveActivityCenter: ObservableObject {
-    @Published private(set) var current: LiveActivity?
+@Observable
+final class LiveActivityCenter {
+    private(set) var current: LiveActivity?
     /// Running CI builds, also while something more important is `current`.
-    @Published private(set) var runningBuilds = 0
+    private(set) var runningBuilds = 0
     /// The latest copy or screenshot. The id tells two of the same kind in a row apart.
-    @Published private(set) var lastCapture: Capture?
+    private(set) var lastCapture: Capture?
 
     /// The latest reason to run a light around the notch.
-    @Published private(set) var edgeLight: EdgeLight?
+    private(set) var edgeLight: EdgeLight?
     /// What finished since the notch was last opened.
-    @Published private(set) var finished = FinishedWork()
+    private(set) var finished = FinishedWork()
 
     struct EdgeLight: Equatable {
         enum Cause: Equatable {
@@ -28,11 +30,11 @@ final class LiveActivityCenter: ObservableObject {
     }
 
     /// The news kept back while the user focuses; nil the rest of the time.
-    private var held: HeldNews?
+    @ObservationIgnored private var held: HeldNews?
     var isQuiet: Bool { held != nil }
 
-    private var active: [Int: LiveActivity] = [:]
-    private var expiries: [Int: DispatchWorkItem] = [:]
+    @ObservationIgnored private var active: [Int: LiveActivity] = [:]
+    @ObservationIgnored private var expiries: [Int: DispatchWorkItem] = [:]
 
     /// Shows `activity`, replacing any of the same kind. With `duration`, it clears itself.
     func post(_ activity: LiveActivity, duration: TimeInterval? = nil) {

@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 /// Tells on the closed notch which app keeps the processor busy. One look a minute takes about
@@ -18,7 +17,7 @@ final class BusyAppService {
     private var watch = BusyAppWatch()
     private var last: (times: [Int32: TimeInterval], at: TimeInterval)?
     private var timer: Timer?
-    private var settingObserver: AnyCancellable?
+    private var settingObserver: ValueObserver<Bool>?
 
     init(
         settings: AppSettings, activities: LiveActivityCenter, screen: ScreenActivity, onBattery: @escaping () -> Bool,
@@ -41,10 +40,7 @@ final class BusyAppService {
 
     func start() {
         screen.onChange { [weak self] _ in self?.update() }
-        settingObserver = settings.$busyAppAlerts.dropFirst().sink { [weak self] _ in
-            // The setting changes after this runs.
-            DispatchQueue.main.async { self?.update() }
-        }
+        settingObserver = ValueObserver({ [settings] in settings.busyAppAlerts }) { [weak self] _ in self?.update() }
         update()
     }
 

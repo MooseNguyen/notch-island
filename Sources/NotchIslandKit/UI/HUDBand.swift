@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The strip that takes the face's place to show a volume or brightness change for a moment.
 struct HUDBand: View {
-    @ObservedObject var hud: HUDService
+    let hud: HUDService
     let width: CGFloat
 
     var body: some View {
