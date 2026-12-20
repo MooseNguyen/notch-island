@@ -150,7 +150,7 @@ final class DevService: ObservableObject {
         let home = NSHomeDirectory()
         return LsofParser.parse(output, currentUser: getuid()).map { port in
             var port = port
-            port.isFromApp = ProcessLookup.path(of: port.pid).map { InstalledPrograms.contains($0, home: home) } ?? false
+            port.isFromApp = ProcessTimes.executable(of: port.pid).map { InstalledPrograms.contains($0, home: home) } ?? false
             return port
         }
     }
@@ -271,12 +271,6 @@ final class DevService: ObservableObject {
 
 /// Facts about a running process, straight from the kernel.
 private enum ProcessLookup {
-    static func path(of pid: Int32) -> String? {
-        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
-        return String(cString: buffer)
-    }
-
     static func folder(of pid: Int32) -> String? {
         var info = proc_vnodepathinfo()
         let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)

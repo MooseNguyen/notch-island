@@ -41,6 +41,8 @@ enum LiveActivity: Equatable {
     case downloaded(name: String)
     /// A timer phase just ran out.
     case timerAlert(Pomodoro.Transition)
+    /// An app has kept the processor busy for minutes.
+    case busyApp(BusyAppAlert)
     /// A focus phase is over: what happened meanwhile.
     case missed(MissedNews)
     /// GitHub Actions runs just failed; `repo` is the newest one's.
@@ -87,30 +89,31 @@ enum LiveActivity: Equatable {
         case .agentsDone: return 9
         case .commandDone: return 10
         case .batteryAlert: return 11
-        case .update: return 12
-        case .microphone(.cannotMute): return 13
-        case .microphone(.muted): return 14
-        case .inUse(.camera): return 15
-        case .inUse(.microphone): return 16
-        case .power: return 17
-        case .meeting: return 18
-        case .pomodoro: return 19
-        case .download: return 20
-        case .ciRunning: return 21
-        case .nowPlaying: return 22
+        case .busyApp: return 12
+        case .update: return 13
+        case .microphone(.cannotMute): return 14
+        case .microphone(.muted): return 15
+        case .inUse(.camera): return 16
+        case .inUse(.microphone): return 17
+        case .power: return 18
+        case .meeting: return 19
+        case .pomodoro: return 20
+        case .download: return 21
+        case .ciRunning: return 22
+        case .nowPlaying: return 23
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
         switch self {
-        case .capture, .shared, .timerAlert, .missed, .ciFailed, .agentsWaiting, .reviewRequested, .commandDone, .batteryAlert, .update, .microphone, .inUse: return true
+        case .capture, .shared, .timerAlert, .missed, .ciFailed, .agentsWaiting, .reviewRequested, .commandDone, .batteryAlert, .busyApp, .update, .microphone, .inUse: return true
         default: return false
         }
     }
 
     /// News that loses nothing by coming after a focus phase. Not a Claude session that needs an
-    /// answer, a meeting, a battery, or anything the user just did.
+    /// answer, a meeting, a battery, an app that is busy right now, or anything the user just did.
     var canWait: Bool {
         switch self {
         case .ciFailed, .ciPassed, .reviewRequested, .agentsDone, .commandDone, .downloaded, .update: return true

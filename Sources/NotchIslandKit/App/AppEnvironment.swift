@@ -55,11 +55,15 @@ final class AppEnvironment {
     private let screenshots = ScreenshotWatcher()
     private let downloads: DownloadWatcher
     private var batteryAlerts: BatteryAlertService?
+    private let busyApps: BusyAppService
 
     init(settings: AppSettings = AppSettings()) {
         self.settings = settings
         quickNotes = QuickNoteService(drafts: toolDrafts)
         power = PowerService(activities: activities)
+        let power = power
+        // A Mac without a battery is always plugged in.
+        busyApps = BusyAppService(settings: settings, activities: activities, screen: screen, onBattery: { power.snapshot?.onAC == false })
         hud = HUDService(settings: settings, screen: screen)
         mediaKeys = MediaKeyInterceptor(handle: hud.handle)
         clipboard = ClipboardService(activities: activities, settings: settings, screen: screen)
@@ -115,6 +119,7 @@ final class AppEnvironment {
         updates.start()
         deviceUse.start()
         cameraObserver = camera.$isCapturing.removeDuplicates().sink { [weak self] _ in self?.deviceUse.scheduleRefresh() }
+        busyApps.start()
         batteryAlerts = BatteryAlertService(power: power, bluetooth: bluetooth, settings: settings, activities: activities)
     }
 

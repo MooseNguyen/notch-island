@@ -137,6 +137,12 @@ struct ActivityWings: View {
                 Image(systemName: "headphones").foregroundStyle(.orange)
                     .symbolEffect(.pulse)
             }
+        case .busyApp(let alert):
+            if let bundle = alert.app.bundle {
+                thumbnail(NSWorkspace.shared.icon(forFile: bundle))
+            } else {
+                Image(systemName: "flame.fill").foregroundStyle(.orange)
+            }
         case .update:
             Image(systemName: "sparkles")
                 .foregroundStyle(.mint)
@@ -229,6 +235,13 @@ struct ActivityWings: View {
             case .macFull: Text("Full")
             case .macLow(let percent), .deviceLow(_, let percent): Text(verbatim: String(percent) + "%").monospacedDigit()
             }
+        case .busyApp(let alert):
+            VStack(spacing: 0) {
+                Text(verbatim: alert.app.name).font(.system(size: 9, weight: .semibold))
+                Text(verbatim: "\(alert.percent)% CPU").font(.system(size: 9, weight: .semibold)).foregroundStyle(.orange).monospacedDigit()
+            }
+            .truncationMode(.tail)
+            .padding(.trailing, 6)
         case .update(let version):
             Text("Update " + version)
                 .font(.system(size: 10, weight: .semibold))
