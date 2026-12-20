@@ -150,6 +150,8 @@ enum AgentLists {
 struct AgentWatch {
     static let doneSeconds: TimeInterval = 4
     static let waitingSeconds: TimeInterval = 5
+    /// How long a question may go unanswered before the one reminder.
+    static let reminderDelay: TimeInterval = 120
 
     private var working: Set<String> = []
     /// Nil before the first look, whose sessions are not news.

@@ -115,6 +115,11 @@ struct SettingsView: View {
                 Text("A turning star on the closed notch while a Claude Code session on this Mac is working, and a yellow mark while one needs your answer.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Toggle("Play a sound when one needs your answer", isOn: $settings.agentSound)
+                    .disabled(!settings.agentsBesideEyes)
+                Text("Once when it asks, and once more if there is no answer after 2 minutes.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("World Clock") {

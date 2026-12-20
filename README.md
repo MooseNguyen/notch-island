@@ -107,8 +107,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     recent chats that aren't archived. Click one to open it in the Claude app; sessions started in a
     terminal are only listed. Chats on claude.ai and cloud sessions are not shown.
     When a session stops to ask a question or for a permission, the closed notch says
-    "Needs you" for a moment and keeps a yellow mark until you answer (looking at the notch
-    doesn't clear it). When a session stops working the closed notch says "Done", with a green light, and keeps a
+    "Needs you" for a moment with a sound (can be turned off in Settings), again after 2 minutes
+    without an answer, and keeps a yellow mark until you answer (looking at the notch
+    doesn't clear it). Opening the notch while it says so goes straight to this tab. When a session stops working the closed notch says "Done", with a green light, and keeps a
     check mark until you hover or open it. Claude Code doesn't tell whether the work succeeded.
 - Every display gets its own notch (turn off "Show the notch on every display" in Settings
   to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under

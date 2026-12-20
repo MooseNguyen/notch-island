@@ -29,8 +29,17 @@ final class AgentService: ObservableObject {
     private var inFlight = false
     private var changedInFlight = false
     private var settingObserver: AnyCancellable?
+    /// The system sound played when a session starts waiting, and once more if it isn't answered.
+    private static let waitingSound = "Ping"
+    private let reminderDelay: TimeInterval
+    private let playSound: () -> Void
+    /// One per waiting session that hasn't been reminded of yet.
+    private var reminders: [String: DispatchWorkItem] = [:]
 
-    init(settings: AppSettings, activities: LiveActivityCenter, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    init(settings: AppSettings, activities: LiveActivityCenter, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+         reminderDelay: TimeInterval = AgentWatch.reminderDelay, playSound: @escaping () -> Void = { NSSound(named: AgentService.waitingSound)?.play() }) {
+        self.reminderDelay = reminderDelay
+        self.playSound = playSound
         self.settings = settings
         self.activities = activities
         sessionsFolder = home.appendingPathComponent(".claude/sessions", isDirectory: true)
@@ -40,6 +49,7 @@ final class AgentService: ObservableObject {
 
     deinit {
         exits.values.forEach { $0.cancel() }
+        reminders.values.forEach { $0.cancel() }
     }
 
     func start() {
@@ -131,13 +141,37 @@ final class AgentService: ObservableObject {
     private func announceWaiting(in sessions: [AgentSession]) {
         let waiting = watch.newlyWaiting(in: sessions)
         guard settings.agentsBesideEyes, !waiting.isEmpty else { return }
-        activities.post(.agentsWaiting(count: waiting.count), duration: AgentWatch.waitingSeconds)
+        callForAnswer(count: waiting.count)
+        for id in waiting {
+            let reminder = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.reminders[id] = nil
+                self.callForAnswer(count: self.waitingCount)
+            }
+            reminders[id]?.cancel()
+            reminders[id] = reminder
+            DispatchQueue.main.asyncAfter(deadline: .now() + reminderDelay, execute: reminder)
+        }
+    }
+
+    private func callForAnswer(count: Int) {
+        activities.post(.agentsWaiting(count: count), duration: AgentWatch.waitingSeconds)
+        if settings.agentSound { playSound() }
+    }
+
+    /// An answered or closed session needs no reminder.
+    private func cancelReminders(except waiting: Set<String>) {
+        for (id, reminder) in reminders where !waiting.contains(id) {
+            reminder.cancel()
+            reminders[id] = nil
+        }
     }
 
     private func updateCounts() {
         let shown = settings.agentsBesideEyes ? live : []
         let running = shown.filter(\.isRunning).count
         if runningCount != running { runningCount = running }
+        cancelReminders(except: Set(shown.filter(\.isWaiting).map(\.id)))
         let waiting = shown.filter(\.isWaiting).count
         guard waitingCount != waiting else { return }
         waitingCount = waiting
