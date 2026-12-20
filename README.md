@@ -5,7 +5,7 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
 - **Closed:** a black pill around the notch. A volume or brightness change shows for a moment
   in place of the face, as bars with a wave running through them and the level in percent. The wings show a live
   activity (copy/screenshot, files sent with AirDrop, download in progress or done,
-  Pomodoro, low battery or fully charged, a new version out, microphone muted, camera or
+  Pomodoro, low battery or fully charged, an app that keeps the processor busy, a new version out, microphone muted, camera or
   microphone in use by another app, charger plugged, meeting soon, a long terminal command done, GitHub Actions builds
   running, just failed or just passed, music playing with its cover). Downloads show a percentage for Safari and the size so far for other browsers.
   A small face that follows the pointer sits in a band under the notch and reacts to these
@@ -59,6 +59,10 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     accept are dimmed.
   - Timer: Pomodoro with Focus/Break, Pause/Resume and a session counter. When a phase runs out the notch
     shows "Break time" / "Back to focus" and plays a sound (the sound can be turned off).
+    While a focus runs, news that can wait (builds, review requests, finished sessions and
+    commands, downloads, updates) is kept back and summed up once when it ends, is paused or
+    stopped: ✕ failed, ✓ done, a bell for the rest. Claude needing an answer, meetings and low
+    batteries still show. "Keep news back while you focus" in Settings turns this off.
     A chart shows the focus minutes of the last seven days and today's total; only focus
     sessions that run their full length count.
   - Calendar: a month view (pick any day to see its events; dots mark days with events)
@@ -107,8 +111,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     recent chats that aren't archived. Click one to open it in the Claude app; sessions started in a
     terminal are only listed. Chats on claude.ai and cloud sessions are not shown.
     When a session stops to ask a question or for a permission, the closed notch says
-    "Needs you" for a moment and keeps a yellow mark until you answer (looking at the notch
-    doesn't clear it). When a session stops working the closed notch says "Done", with a green light, and keeps a
+    "Needs you" for a moment with a sound (can be turned off in Settings), again after 2 minutes
+    without an answer, and keeps a yellow mark until you answer (looking at the notch
+    doesn't clear it). Opening the notch while it says so goes straight to this tab. When a session stops working the closed notch says "Done", with a green light, and keeps a
     check mark until you hover or open it. Claude Code doesn't tell whether the work succeeded.
 - Every display gets its own notch (turn off "Show the notch on every display" in Settings
   to keep only the notched or primary one). Each opens on its own; ⌃⌥N opens the one under
@@ -278,6 +283,12 @@ Tests/NotchIslandKitTests/            pure-logic tests
   and once when it finishes charging; Bluetooth devices warn at the same level. Each warns
   once until the battery is 5 % above the level again. While alerts are on, Bluetooth
   batteries are read every 5 minutes in the background.
+- Busy apps: the notch names an app that uses about a whole processor core or more for 3 minutes on
+  battery, or 10 when plugged in, at most once an hour. Helper processes count for their app.
+  macOS offers no public energy figures, so processor use stands in for them. It is read once a
+  minute, not while the screen is locked. Processes of the system (WindowServer, Spotlight) can't be
+  read, short-lived ones (a compiler run per file) aren't counted, Safari's pages show as
+  "WebContent", and long builds are reported too. Can be turned off in Settings.
 - Now Playing for every app uses the vendored
   [mediaremote-adapter](Vendor/mediaremote-adapter/VENDOR.md) (BSD 3-Clause): since macOS 15.4
   only Apple-entitled processes may read the system's "now playing" information, so the

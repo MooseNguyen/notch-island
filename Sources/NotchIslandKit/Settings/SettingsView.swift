@@ -70,12 +70,20 @@ struct SettingsView: View {
                 Stepper("Focus: \(settings.focusMinutes) min", value: $settings.focusMinutes, in: 5...90, step: 5)
                 Stepper("Break: \(settings.breakMinutes) min", value: $settings.breakMinutes, in: 1...30)
                 Toggle("Play a sound when a timer phase ends", isOn: $settings.timerSound)
+                Toggle("Keep news back while you focus", isOn: $settings.quietFocus)
+                Text("Builds, reviews, finished sessions, commands, downloads and updates are summed up when the focus ends or is paused. Claude needing an answer, meetings and low batteries still show.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Battery") {
                 Toggle("Warn when a battery runs low or the Mac is charged", isOn: $settings.batteryAlerts)
                 Stepper("Low battery at \(settings.batteryAlertPercent)%", value: $settings.batteryAlertPercent, in: 10...50, step: 5)
                     .disabled(!settings.batteryAlerts)
+                Toggle("Tell when an app keeps the processor busy", isOn: $settings.busyAppAlerts)
+                Text("About a whole core or more for 3 minutes on battery, or 10 when plugged in. At most once an hour for each app.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Dev") {
@@ -113,6 +121,11 @@ struct SettingsView: View {
             Section("Agents") {
                 Toggle("Show agents beside the eyes", isOn: $settings.agentsBesideEyes)
                 Text("A turning star on the closed notch while a Claude Code session on this Mac is working, and a yellow mark while one needs your answer.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Toggle("Play a sound when one needs your answer", isOn: $settings.agentSound)
+                    .disabled(!settings.agentsBesideEyes)
+                Text("Once when it asks, and once more if there is no answer after 2 minutes.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

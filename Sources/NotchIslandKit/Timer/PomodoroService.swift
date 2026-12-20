@@ -128,6 +128,7 @@ final class PomodoroService: ObservableObject {
     }
 
     private func publishActivity() {
+        activities.setQuiet(settings.quietFocus && state.phase == .focus && !state.isPaused)
         switch state.phase {
         case .idle:
             activities.clear(kindOf: .pomodoro(isFocus: true, remaining: 0))
