@@ -71,6 +71,10 @@ struct ActivityWings: View {
             Image(systemName: transition == .focusEnded ? "cup.and.saucer.fill" : "brain.head.profile")
                 .foregroundStyle(transition == .focusEnded ? .green : .red)
                 .symbolEffect(.bounce, value: activity)
+        case .missed:
+            Image(systemName: "tray.full.fill")
+                .symbolEffect(.bounce, value: activity)
+                .accessibilityLabel("While you focused")
         case .ciFailed:
             Image(systemName: "xmark.octagon.fill")
                 .foregroundStyle(.red)
@@ -171,6 +175,8 @@ struct ActivityWings: View {
                 .foregroundStyle(transition == .focusEnded ? .green : .red)
                 .lineLimit(1)
                 .fixedSize()
+        case .missed(let news):
+            MissedCounts(news: news)
         case .ciFailed(let repo, let count):
             Text(count > 1 ? "\(count) failed" : repo)
                 .font(.system(size: 10, weight: .semibold))
@@ -252,6 +258,38 @@ struct ActivityWings: View {
             Text(WingFormat.download(bytes: bytes, fraction: fraction))
                 .font(.system(size: 10, weight: .semibold))
                 .monospacedDigit()
+        }
+    }
+}
+
+/// "✕2 ✓3 ●1": what failed, finished and else came in during a focus phase.
+private struct MissedCounts: View {
+    let news: MissedNews
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 5) {
+                count(news.failed, symbol: "xmark", tint: .red)
+                count(news.done, symbol: "checkmark", tint: .green)
+                count(news.other, symbol: "bell.fill", tint: .orange)
+            }
+            // Several large numbers don't fit side by side.
+            Text("\(news.total) new")
+        }
+        .font(.system(size: 10, weight: .semibold))
+        .padding(.trailing, 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(news.spoken)
+    }
+
+    @ViewBuilder private func count(_ value: Int, symbol: String, tint: Color) -> some View {
+        if value > 0 {
+            HStack(spacing: 2) {
+                Image(systemName: symbol).font(.system(size: 8, weight: .heavy))
+                Text(verbatim: String(value)).monospacedDigit()
+            }
+            .fixedSize()
+            .foregroundStyle(tint)
         }
     }
 }

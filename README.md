@@ -59,6 +59,10 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     accept are dimmed.
   - Timer: Pomodoro with Focus/Break, Pause/Resume and a session counter. When a phase runs out the notch
     shows "Break time" / "Back to focus" and plays a sound (the sound can be turned off).
+    While a focus runs, news that can wait (builds, review requests, finished sessions and
+    commands, downloads, updates) is kept back and summed up once when it ends, is paused or
+    stopped: ✕ failed, ✓ done, a bell for the rest. Claude needing an answer, meetings and low
+    batteries still show. "Keep news back while you focus" in Settings turns this off.
     A chart shows the focus minutes of the last seven days and today's total; only focus
     sessions that run their full length count.
   - Calendar: a month view (pick any day to see its events; dots mark days with events)

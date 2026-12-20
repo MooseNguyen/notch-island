@@ -41,6 +41,8 @@ enum LiveActivity: Equatable {
     case downloaded(name: String)
     /// A timer phase just ran out.
     case timerAlert(Pomodoro.Transition)
+    /// A focus phase is over: what happened meanwhile.
+    case missed(MissedNews)
     /// GitHub Actions runs just failed; `repo` is the newest one's.
     case ciFailed(repo: String, count: Int)
     /// Someone just asked for your review on GitHub; `repo` is the newest request's.
@@ -79,29 +81,39 @@ enum LiveActivity: Equatable {
         case .timerAlert: return 3
         case .ciFailed: return 4
         case .agentsWaiting: return 5
-        case .reviewRequested: return 6
-        case .ciPassed: return 7
-        case .agentsDone: return 8
-        case .commandDone: return 9
-        case .batteryAlert: return 10
-        case .update: return 11
-        case .microphone(.cannotMute): return 12
-        case .microphone(.muted): return 13
-        case .inUse(.camera): return 14
-        case .inUse(.microphone): return 15
-        case .power: return 16
-        case .meeting: return 17
-        case .pomodoro: return 18
-        case .download: return 19
-        case .ciRunning: return 20
-        case .nowPlaying: return 21
+        case .missed: return 6
+        case .reviewRequested: return 7
+        case .ciPassed: return 8
+        case .agentsDone: return 9
+        case .commandDone: return 10
+        case .batteryAlert: return 11
+        case .update: return 12
+        case .microphone(.cannotMute): return 13
+        case .microphone(.muted): return 14
+        case .inUse(.camera): return 15
+        case .inUse(.microphone): return 16
+        case .power: return 17
+        case .meeting: return 18
+        case .pomodoro: return 19
+        case .download: return 20
+        case .ciRunning: return 21
+        case .nowPlaying: return 22
         }
     }
 
     /// Wide activities widen the wings for a bolder animation.
     var isWide: Bool {
         switch self {
-        case .capture, .shared, .timerAlert, .ciFailed, .agentsWaiting, .reviewRequested, .commandDone, .batteryAlert, .update, .microphone, .inUse: return true
+        case .capture, .shared, .timerAlert, .missed, .ciFailed, .agentsWaiting, .reviewRequested, .commandDone, .batteryAlert, .update, .microphone, .inUse: return true
+        default: return false
+        }
+    }
+
+    /// News that loses nothing by coming after a focus phase. Not a Claude session that needs an
+    /// answer, a meeting, a battery, or anything the user just did.
+    var canWait: Bool {
+        switch self {
+        case .ciFailed, .ciPassed, .reviewRequested, .agentsDone, .commandDone, .downloaded, .update: return true
         default: return false
         }
     }
