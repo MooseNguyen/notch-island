@@ -5,7 +5,7 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
 - **Closed:** a black pill around the notch. A volume or brightness change shows for a moment
   in place of the face, as bars with a wave running through them and the level in percent. The wings show a live
   activity (copy/screenshot, files sent with AirDrop, download in progress or done,
-  Pomodoro, low battery or fully charged, a new version out, microphone muted, camera or
+  Pomodoro, low battery or fully charged, an app that keeps the processor busy, a new version out, microphone muted, camera or
   microphone in use by another app, charger plugged, meeting soon, a long terminal command done, GitHub Actions builds
   running, just failed or just passed, music playing with its cover). Downloads show a percentage for Safari and the size so far for other browsers.
   A small face that follows the pointer sits in a band under the notch and reacts to these
@@ -283,6 +283,12 @@ Tests/NotchIslandKitTests/            pure-logic tests
   and once when it finishes charging; Bluetooth devices warn at the same level. Each warns
   once until the battery is 5 % above the level again. While alerts are on, Bluetooth
   batteries are read every 5 minutes in the background.
+- Busy apps: the notch names an app that uses about a whole processor core or more for 3 minutes on
+  battery, or 10 when plugged in, at most once an hour. Helper processes count for their app.
+  macOS offers no public energy figures, so processor use stands in for them. It is read once a
+  minute, not while the screen is locked. Processes of the system (WindowServer, Spotlight) can't be
+  read, short-lived ones (a compiler run per file) aren't counted, Safari's pages show as
+  "WebContent", and long builds are reported too. Can be turned off in Settings.
 - Now Playing for every app uses the vendored
   [mediaremote-adapter](Vendor/mediaremote-adapter/VENDOR.md) (BSD 3-Clause): since macOS 15.4
   only Apple-entitled processes may read the system's "now playing" information, so the

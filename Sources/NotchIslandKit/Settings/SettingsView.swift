@@ -80,6 +80,10 @@ struct SettingsView: View {
                 Toggle("Warn when a battery runs low or the Mac is charged", isOn: $settings.batteryAlerts)
                 Stepper("Low battery at \(settings.batteryAlertPercent)%", value: $settings.batteryAlertPercent, in: 10...50, step: 5)
                     .disabled(!settings.batteryAlerts)
+                Toggle("Tell when an app keeps the processor busy", isOn: $settings.busyAppAlerts)
+                Text("About a whole core or more for 3 minutes on battery, or 10 when plugged in. At most once an hour for each app.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Dev") {
