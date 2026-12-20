@@ -31,7 +31,7 @@ struct ClipboardTabView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 130, maximum: 160), spacing: 8)], spacing: 8) {
                     ForEach(visibleItems) { item in
-                        ClipboardCard(item: item, service: service, snippets: snippets, copied: copiedID == item.id) {
+                        ClipboardCard(item: item, service: service, snippets: snippets, query: query, copied: copiedID == item.id) {
                             service.copy(item)
                             copiedID = item.id
                         } onTransformed: {
@@ -105,6 +105,9 @@ struct ClipboardTabView: View {
 
         Spacer()
 
+        UndoNotice(count: service.undoableCount, undo: service.undoRemoval)
+            .padding(.trailing, 6)
+
         Button("Clear History") {
             service.clearHistory()
             react(.removed)
@@ -121,6 +124,7 @@ private struct ClipboardCard: View {
     let item: ClipboardItem
     let service: ClipboardService
     let snippets: SnippetStore
+    let query: String
     let copied: Bool
     let onCopy: () -> Void
     let onTransformed: () -> Void
@@ -205,7 +209,7 @@ private struct ClipboardCard: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.secondaryText)
         } else {
-            Text(item.preview)
+            Text(SearchMatch.highlighted(SearchMatch.excerpt(of: item.preview, query: query), query: query))
                 .font(.system(size: 12, weight: .semibold))
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)

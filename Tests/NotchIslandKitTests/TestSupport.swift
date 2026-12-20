@@ -403,3 +403,16 @@ func sessionWriter(in home: URL) -> (String) -> Void {
     let file = claude.appendingPathComponent("sessions").appendingPathComponent("1.json")
     return { writeText(#"{"pid":\#(ownProcessID()),"sessionId":"a","status":"\#($0)"}"#, to: file) }
 }
+
+func fileExists(_ url: URL) -> Bool {
+    FileManager.default.fileExists(atPath: url.path)
+}
+
+/// Stores a pinned image the way an earlier run would have, and returns its file.
+func pinImage(inClipboard directory: URL) -> URL {
+    makeFolder(named: "images", in: directory)
+    let file = writePNG(solidImage(width: 4, height: 4), named: "pinned.png", in: directory.appendingPathComponent("images"))
+    let item = ClipboardItem(content: .image(fileName: file.lastPathComponent), date: Date(), pinned: true)
+    try? JSONEncoder().encode([item]).write(to: directory.appendingPathComponent("pinned.json"))
+    return file
+}

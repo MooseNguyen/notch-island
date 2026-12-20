@@ -7,6 +7,8 @@ final class ClipboardService: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
     /// When false, copies are not recorded (for example while handling sensitive data).
     @Published var isRecording = true
+    /// How many entries `undoRemoval` would bring back; 0 when it is too late.
+    @Published private(set) var undoableCount = 0
 
     static let pollInterval: TimeInterval = 0.6
     /// Enough for a card (60 points high) on a Retina display.
@@ -25,13 +27,21 @@ final class ClipboardService: ObservableObject {
     private var expiryTimer: Timer?
     /// The pinned entries in `pinnedFile`; nil until it is read or written.
     private var savedPins: [ClipboardItem]?
+    /// Entries just removed; their image files are kept until this is final.
+    private lazy var undo = PendingUndo<(items: [ClipboardItem], pinnedAt: Int?)>(seconds: undoSeconds) { [weak self] removed in
+        self?.deleteFiles(of: removed.items)
+        self?.undoableCount = 0
+    }
+    private let undoSeconds: TimeInterval
     private let thumbnails = NSCache<NSString, CGImage>()
     private let log = Logger(subsystem: "dev.notchisland.app", category: "clipboard")
 
     private var pinnedFile: URL { directory.appendingPathComponent("pinned.json") }
 
     init(activities: LiveActivityCenter, settings: AppSettings, screen: ScreenActivity = ScreenActivity(),
-         directory: URL = SupportDirectory.folder("clipboard"), pasteboard: NSPasteboard = .general, now: @escaping () -> Date = Date.init) {
+         directory: URL = SupportDirectory.folder("clipboard"), pasteboard: NSPasteboard = .general, now: @escaping () -> Date = Date.init,
+         undoSeconds: TimeInterval = PendingUndoTime.seconds) {
+        self.undoSeconds = undoSeconds
         self.pasteboard = pasteboard
         self.activities = activities
         self.settings = settings
@@ -127,14 +137,32 @@ final class ClipboardService: ObservableObject {
     }
 
     func remove(_ item: ClipboardItem) {
-        if let removed = history.remove(id: item.id) { deleteFiles(of: [removed]) }
+        guard let index = history.items.firstIndex(where: { $0.id == item.id }), let removed = history.remove(id: item.id) else { return }
+        offerUndo([removed], pinnedAt: index)
         commit()
     }
 
     /// Removes everything except pinned items.
     func clearHistory() {
-        deleteFiles(of: history.clearUnpinned())
+        offerUndo(history.clearUnpinned())
         commit()
+    }
+
+    /// Brings back what was removed last, if that was moments ago.
+    func undoRemoval() {
+        guard let removed = undo.take() else { return }
+        undoableCount = 0
+        deleteFiles(of: history.restore(removed.items, pinnedAt: removed.pinnedAt))
+        commit()
+    }
+
+    /// Secrets aren't kept for an undo: they are gone at once.
+    private func offerUndo(_ removed: [ClipboardItem], pinnedAt: Int? = nil) {
+        undo.finish()
+        let kept = removed.filter { !$0.sensitive }
+        guard !kept.isEmpty else { return }
+        undo.hold((kept, pinnedAt))
+        undoableCount = kept.count
     }
 
     /// The small copy of an image entry shown on its card; `imageFile(for:)` has the original.
