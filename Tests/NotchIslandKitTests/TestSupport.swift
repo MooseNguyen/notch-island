@@ -416,3 +416,9 @@ func pinImage(inClipboard directory: URL) -> URL {
     try? JSONEncoder().encode([item]).write(to: directory.appendingPathComponent("pinned.json"))
     return file
 }
+
+/// Lets everything already waiting on the main queue run.
+@MainActor
+func mainQueueTurn() async {
+    await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+}
