@@ -13,6 +13,10 @@ struct TrayItem: Identifiable, Codable, Equatable {
 /// Files parked on the tray. Stores bookmarks so moved files are still found.
 final class TrayStore: ObservableObject {
     @Published private(set) var items: [TrayItem] = []
+    /// How many files `undoRemoval` would bring back; 0 when it is too late.
+    @Published private(set) var undoableCount = 0
+    /// The whole tray as it was before the last removal.
+    private lazy var undo = PendingUndo<[TrayItem]> { [weak self] _ in self?.undoableCount = 0 }
 
     private let file: URL
     private let log = Logger(subsystem: "dev.notchisland.app", category: "tray")
@@ -41,12 +45,34 @@ final class TrayStore: ObservableObject {
     }
 
     func remove(_ item: TrayItem) {
-        items.removeAll { $0.id == item.id }
-        save()
+        remove { $0.id == item.id }
     }
 
     func clear() {
-        items.removeAll()
+        remove { _ in true }
+    }
+
+    private func remove(where isRemoved: (TrayItem) -> Bool) {
+        let before = items
+        items.removeAll(where: isRemoved)
+        guard items.count < before.count else { return }
+        undo.hold(before)
+        undoableCount = before.count - items.count
+        save()
+    }
+
+    /// Brings back what was removed last, if that was moments ago. Files added since stay on top.
+    func undoRemoval() {
+        guard let before = undo.take() else { return }
+        undoableCount = 0
+        var place = items.count
+        for item in before.reversed() {
+            if let index = items.firstIndex(where: { $0.id == item.id }) {
+                place = index
+            } else if !items.contains(where: { $0.path == item.path }) {
+                items.insert(item, at: place)
+            }
+        }
         save()
     }
 

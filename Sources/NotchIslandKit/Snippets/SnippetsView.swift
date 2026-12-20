@@ -54,7 +54,7 @@ struct SnippetsView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 8)], spacing: 8) {
                     ForEach(visible) { snippet in
-                        SnippetCard(snippet: snippet, store: store, copied: copiedID == snippet.id) {
+                        SnippetCard(snippet: snippet, store: store, query: query, copied: copiedID == snippet.id) {
                             clipboard.copySnippet(snippet)
                             copiedID = snippet.id
                         } onEdit: {
@@ -255,6 +255,7 @@ private struct SnippetFolderRow: View {
 private struct SnippetCard: View {
     let snippet: Snippet
     let store: SnippetStore
+    let query: String
     let copied: Bool
     let onCopy: () -> Void
     let onEdit: () -> Void
@@ -268,11 +269,11 @@ private struct SnippetCard: View {
     var body: some View {
         Button(action: onCopy) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: snippet.displayTitle)
+                Text(SearchMatch.highlighted(snippet.displayTitle, query: query))
                     .font(.system(size: 12, weight: .bold))
                     .lineLimit(1)
                     .padding(.trailing, hovering || armed ? 40 : 0)
-                Text(verbatim: snippet.text)
+                Text(SearchMatch.highlighted(SearchMatch.excerpt(of: snippet.text, query: query), query: query))
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(copied ? 2 : 3)

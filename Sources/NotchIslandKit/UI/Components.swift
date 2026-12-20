@@ -45,6 +45,27 @@ struct EmptyTabMessage: View {
     }
 }
 
+/// "3 removed · Undo", for the few seconds a removal can be taken back.
+struct UndoNotice: View {
+    let count: Int
+    let undo: () -> Void
+
+    var body: some View {
+        if count > 0 {
+            HStack(spacing: 6) {
+                Text("\(count) removed").foregroundStyle(Theme.secondaryText).monospacedDigit()
+                Button("Undo", action: undo)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityLabel("Undo removing \(count)")
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .lineLimit(1)
+            .fixedSize()
+        }
+    }
+}
+
 /// Rounded card used by tabs.
 /// Opens a meeting link. Only shown for links `MeetingLink` accepted.
 struct JoinButton: View {

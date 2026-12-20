@@ -36,7 +36,10 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     counts, Now Playing (cover, play/pause/skip and the sound output as a menu; click the
     song to open the Music tab), CPU/RAM, thermal level and network speed, next meeting countdown with a Join button for video calls.
   - Clipboard: searchable history cards; recording can be paused. Pinned cards stay at the
-    top in the order you pinned them and are never pushed out by new copies. Clicking a card
+    top in the order you pinned them and are never pushed out by new copies. A removed card or a
+    cleared history can be brought back with **Undo** for 8 seconds, except passwords, which are
+    gone at once. A search marks the matching words and shows the part of the text they are in.
+    Clicking a card
     copies it as plain text. **⌃⌥V** anywhere strips the fonts, colours and links from the
     text you just copied (the notch says "Plain text"); then paste with ⌘V. A password keeps
     its "don't record" marker, and the copy isn't added to the history again. Image cards have
@@ -51,7 +54,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     (can be turned off in Settings). An AirDrop box sits on the right: drag files over it to
     see what will be sent, drop them to send them without keeping them (once sent, the box
     and the notch show the file with "Sent" for a moment), or click it to send everything in the Tray; each file
-    also has its own AirDrop button. On the other tabs, dragging files over the open notch
+    also has its own AirDrop button. Files taken out of the Tray can be put back with **Undo**
+    for 8 seconds. On the other tabs, dragging files over the open notch
     splits it in two: drop on the left to keep them in the Tray, on the right to AirDrop them.
   - Music: what is playing in any app (Music, Spotify, YouTube in a browser, Podcasts…):
     a large cover, the app, a timeline you can drag to jump (when the player allows it),

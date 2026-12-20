@@ -20,7 +20,10 @@ struct TrayTabView: View {
 
     @ViewBuilder private var files: some View {
         if store.items.isEmpty {
-            EmptyTabMessage(symbol: "tray.and.arrow.down", text: "Drop files on the notch to keep them here.\nDrag them out when you need them.")
+            VStack(spacing: 6) {
+                EmptyTabMessage(symbol: "tray.and.arrow.down", text: "Drop files on the notch to keep them here.\nDrag them out when you need them.")
+                UndoNotice(count: store.undoableCount, undo: store.undoRemoval)
+            }
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 ScrollView {
@@ -39,6 +42,8 @@ struct TrayTabView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.secondaryText)
                     Spacer()
+                    UndoNotice(count: store.undoableCount, undo: store.undoRemoval)
+                        .padding(.trailing, 6)
                     Button("Clear All") {
                         store.clear()
                         react(.removed)

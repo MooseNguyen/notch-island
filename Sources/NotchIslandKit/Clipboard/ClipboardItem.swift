@@ -139,9 +139,28 @@ struct ClipboardHistory {
         if item.pinned {
             items.insert(item, at: pinnedCount)
         } else {
-            let after = items[pinnedCount...].firstIndex { $0.date < item.date } ?? items.count
-            items.insert(item, at: after)
+            insertByDate(item)
         }
+    }
+
+    private mutating func insertByDate(_ item: ClipboardItem) {
+        let after = items[pinnedCount...].firstIndex { $0.date < item.date } ?? items.count
+        items.insert(item, at: after)
+    }
+
+    /// Puts removed items back: a pinned one at `pinnedAt`, the rest by the date they were last
+    /// copied. Text that was copied again meanwhile stays where it is now. Returns the items
+    /// that no longer fit, so their stored files can be deleted.
+    @discardableResult
+    mutating func restore(_ removed: [ClipboardItem], pinnedAt: Int? = nil) -> [ClipboardItem] {
+        for item in removed where item.text == nil || !items.contains(where: { $0.text == item.text }) {
+            if item.pinned {
+                items.insert(item, at: min(pinnedAt ?? pinnedCount, pinnedCount))
+            } else {
+                insertByDate(item)
+            }
+        }
+        return trim()
     }
 
     @discardableResult
