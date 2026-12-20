@@ -3,7 +3,7 @@ import SwiftUI
 /// The switch that hides the macOS overlay, with a hint while the permission is missing.
 struct SystemHUDToggle: View {
     @ObservedObject var settings: AppSettings
-    @ObservedObject var mediaKeys: MediaKeyInterceptor
+    let mediaKeys: MediaKeyInterceptor
 
     var body: some View {
         Toggle("Hide the macOS volume and brightness overlay", isOn: Binding(

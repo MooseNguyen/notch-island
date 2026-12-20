@@ -7,7 +7,7 @@ import SwiftUI
 struct RunningBand: View {
     let builds: Int
     let finished: FinishedWork
-    @ObservedObject var agents: AgentService
+    let agents: AgentService
 
     var body: some View {
         HStack(spacing: 6) {

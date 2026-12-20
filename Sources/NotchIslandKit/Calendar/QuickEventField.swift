@@ -3,7 +3,7 @@ import SwiftUI
 /// Type an event in one English sentence ("Lunch tomorrow 12:30"); a preview shows how it was
 /// read before it is added to the default calendar. "Added" offers Undo for a few seconds.
 struct QuickEventField: View {
-    @ObservedObject var service: CalendarService
+    let service: CalendarService
     @Environment(\.react) private var react
     @State private var text = ""
     @State private var added: (id: String, title: String)?

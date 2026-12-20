@@ -3,7 +3,7 @@ import SwiftUI
 /// Left: the repositories and the commands running in terminals, or CI runs and pull requests.
 /// Right: listening ports and Docker containers.
 struct DevTabView: View {
-    @ObservedObject var service: DevService
+    let service: DevService
     let ci: CIService
     @State private var section = Section.terminals
     @State private var showsAppPorts = true

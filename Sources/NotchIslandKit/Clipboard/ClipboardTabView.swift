@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ClipboardTabView: View {
-    @ObservedObject var service: ClipboardService
+    let service: ClipboardService
     let snippets: SnippetStore
     @Bindable var state: ClipboardTabState
     @State private var query = ""

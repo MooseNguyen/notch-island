@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Open pull requests in the CI card: review requests first, then your own.
 struct PullRequestList: View {
-    @ObservedObject var service: CIService
+    let service: CIService
 
     var body: some View {
         if service.phase == .ghMissing {

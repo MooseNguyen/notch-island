@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 struct BatteryReading: Equatable {
     /// "L", "R", "Case" for earbuds; nil for a device with one battery.
@@ -72,21 +73,22 @@ enum BluetoothParser {
 
 /// Connected Bluetooth devices and their batteries for the Mac card. Reads only while the
 /// Island tab is visible, once a minute, off the main thread.
-final class BluetoothService: ObservableObject {
+@Observable
+final class BluetoothService {
     /// Published only when they change, so an unchanged reading redraws nothing.
-    @Published private(set) var devices: [BluetoothDevice] = []
+    private(set) var devices: [BluetoothDevice] = []
     /// Hears about every reading, changed or not.
-    var onReading: (([BluetoothDevice]) -> Void)?
+    @ObservationIgnored var onReading: (([BluetoothDevice]) -> Void)?
 
     static let refreshInterval: TimeInterval = 60
 
-    private var timer: Timer?
-    private var backgroundTimer: Timer?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var backgroundTimer: Timer?
     /// Slow reads for battery alerts while the Island tab is closed.
     static let backgroundInterval: TimeInterval = 300
-    private var inFlight = false
+    @ObservationIgnored private var inFlight = false
 
-    private var viewers = ViewerCount()
+    @ObservationIgnored private var viewers = ViewerCount()
     private let read: () -> [BluetoothDevice]
 
     /// - Parameter read: takes a few seconds, so it runs off the main thread.

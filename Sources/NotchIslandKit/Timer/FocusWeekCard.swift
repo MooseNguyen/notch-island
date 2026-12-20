@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Focus minutes for the last seven days, today highlighted, with today's total.
 struct FocusWeekCard: View {
-    @ObservedObject var service: PomodoroService
+    let service: PomodoroService
 
     var body: some View {
         let bars = service.lastWeek()

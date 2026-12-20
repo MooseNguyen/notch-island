@@ -3,7 +3,7 @@ import SwiftUI
 /// GitHub in the Dev tab. Runs: running runs first, then each repository's latest result.
 /// PRs: your open pull requests and those waiting for your review.
 struct CIRunsCard: View {
-    @ObservedObject var service: CIService
+    let service: CIService
     @State private var section = Section.runs
 
     private enum Section {

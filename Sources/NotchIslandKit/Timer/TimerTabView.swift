@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct TimerTabView: View {
-    @ObservedObject var service: PomodoroService
+    let service: PomodoroService
     @Environment(\.react) private var react
     /// The mode Start begins while idle.
     @State private var startMode: Pomodoro.Phase = .focus

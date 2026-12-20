@@ -102,11 +102,8 @@ struct BatteryReadingTests {
 
     @Test func unchangedDevicesAreNotPublished() {
         let bluetooth = BluetoothService(read: { Self.buds })
-        let changes = countChanges(of: bluetooth) {
-            bluetooth.apply(Self.buds)
-            bluetooth.apply(Self.buds)
-        }
-        #expect(changes == 1)
+        #expect(isChange(in: { bluetooth.devices }, by: { bluetooth.apply(Self.buds) }))
+        #expect(!isChange(in: { bluetooth.devices }, by: { bluetooth.apply(Self.buds) }))
         #expect(bluetooth.devices == Self.buds)
     }
 }

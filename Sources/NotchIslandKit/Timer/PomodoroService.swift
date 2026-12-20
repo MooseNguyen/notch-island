@@ -1,20 +1,22 @@
 import AppKit
 import Combine
+import Observation
 import os
 
 /// Runs the Pomodoro clock while active and mirrors it in the notch wings.
-final class PomodoroService: ObservableObject {
-    @Published private(set) var state: Pomodoro
-    @Published private(set) var now = Date()
+@Observable
+final class PomodoroService {
+    private(set) var state: Pomodoro
+    private(set) var now = Date()
     /// Completed focus sessions per day, saved to disk.
-    @Published private(set) var history: FocusHistory
+    private(set) var history: FocusHistory
 
     private let activities: LiveActivityCenter
     private let settings: AppSettings
     /// The system sound played when a phase runs out.
     static let alertSound = "Glass"
-    private var timer: Timer?
-    private var settingsObservers: Set<AnyCancellable> = []
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var settingsObservers: Set<AnyCancellable> = []
     private let historyStore: FocusHistoryStore
 
     init(settings: AppSettings, activities: LiveActivityCenter, historyStore: FocusHistoryStore = .standard) {

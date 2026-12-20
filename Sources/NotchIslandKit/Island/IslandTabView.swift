@@ -42,8 +42,8 @@ struct IslandTabView: View {
 }
 
 private struct MacCard: View {
-    @ObservedObject var power: PowerService
-    @ObservedObject var bluetooth: BluetoothService
+    let power: PowerService
+    let bluetooth: BluetoothService
 
     var body: some View {
         Card {
@@ -230,10 +230,10 @@ private struct WorldClockCard: View {
 }
 
 private struct TodayCard: View {
-    @ObservedObject var pomodoro: PomodoroService
-    @ObservedObject var clipboard: ClipboardService
+    let pomodoro: PomodoroService
+    let clipboard: ClipboardService
     let tray: TrayStore
-    @ObservedObject var calendar: CalendarService
+    let calendar: CalendarService
 
     var body: some View {
         Card {
@@ -320,7 +320,7 @@ private struct SystemCard: View {
 }
 
 private struct NextMeetingCard: View {
-    @ObservedObject var calendar: CalendarService
+    let calendar: CalendarService
 
     var body: some View {
         Card {

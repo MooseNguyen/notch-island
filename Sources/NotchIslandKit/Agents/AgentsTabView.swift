@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Claude Code sessions open now, and the Claude app's recent chats.
 struct AgentsTabView: View {
-    @ObservedObject var service: AgentService
+    let service: AgentService
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {

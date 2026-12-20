@@ -3,7 +3,7 @@ import SwiftUI
 /// The Music tab: a large cover on the left; beside it the song and app, a timeline you can drag to seek (when
 /// the player allows it), previous / play-pause / next / stop, and the output device.
 struct MusicTabView: View {
-    @ObservedObject var nowPlaying: NowPlayingService
+    let nowPlaying: NowPlayingService
     let audio: AudioOutputService
 
     private static let coverSize: CGFloat = 230
@@ -59,7 +59,7 @@ struct MusicTabView: View {
 
 /// Elapsed time, a bar, and the duration. Ticks once a second, only while playing.
 private struct Timeline: View {
-    @ObservedObject var nowPlaying: NowPlayingService
+    let nowPlaying: NowPlayingService
     let track: NowPlayingTrack
     @State private var dragFraction: Double?
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct CalendarTabView: View {
-    @ObservedObject var service: CalendarService
+    let service: CalendarService
 
     var body: some View {
         content.onAppear(perform: service.refreshAuthorization)
@@ -85,7 +85,7 @@ struct CalendarTabView: View {
 
 /// A month of days: today in red, the selected day highlighted, a dot under days with events.
 private struct MonthView: View {
-    @ObservedObject var service: CalendarService
+    let service: CalendarService
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 

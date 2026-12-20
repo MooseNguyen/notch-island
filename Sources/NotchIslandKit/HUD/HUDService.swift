@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 enum HUDKind: Equatable {
     case volume(Float, muted: Bool)
@@ -15,10 +16,11 @@ enum HUDKind: Equatable {
 
 /// Shows volume and brightness changes on the notch for a moment. Volume changes are reported
 /// by CoreAudio; brightness has no public notification, so it is polled while the screens are in use.
-final class HUDService: ObservableObject {
-    @Published private(set) var visible: HUDKind?
+@Observable
+final class HUDService {
+    private(set) var visible: HUDKind?
     /// Counts the changes shown, so each one sends a wave even when the level stays at its end.
-    @Published private(set) var pulse = 0
+    private(set) var pulse = 0
 
     static let visibleSeconds: TimeInterval = 1.6
     static let brightnessPollInterval: TimeInterval = 0.3
@@ -28,11 +30,11 @@ final class HUDService: ObservableObject {
     private let screen: ScreenActivity
     private let readBrightness: () -> Float?
     private let audio = SystemAudio()
-    private var volumeFilter = ChangeFilter(threshold: 0.002)
-    private var lastMuted: Bool?
-    private var brightnessFilter = ChangeFilter(threshold: HUDService.brightnessThreshold)
-    private var brightnessTimer: Timer?
-    private var hideWork: DispatchWorkItem?
+    @ObservationIgnored private var volumeFilter = ChangeFilter(threshold: 0.002)
+    @ObservationIgnored private var lastMuted: Bool?
+    @ObservationIgnored private var brightnessFilter = ChangeFilter(threshold: HUDService.brightnessThreshold)
+    @ObservationIgnored private var brightnessTimer: Timer?
+    @ObservationIgnored private var hideWork: DispatchWorkItem?
 
     init(settings: AppSettings, screen: ScreenActivity, readBrightness: @escaping () -> Float? = DisplayBrightness.builtInBrightness) {
         self.settings = settings

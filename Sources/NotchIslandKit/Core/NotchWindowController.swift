@@ -12,7 +12,7 @@ final class NotchWindowController {
     private var pendingHover: DispatchWorkItem?
     private var swipe = SwipeAccumulator()
     private var eyesObserver: AnyCancellable?
-    private var hudObserver: AnyCancellable?
+    private var hudObserver: ValueObserver<Bool>?
     private(set) var screen: NSScreen
     /// Set once the pointer is over the open notch, so a hotkey/menu open isn't closed by a twitch.
     private var enteredSinceOpen = false
@@ -39,7 +39,9 @@ final class NotchWindowController {
         eyesObserver = environment.settings.$eyesEnabled.sink { [weak self] enabled in
             self?.model.eyesEnabled = enabled
         }
-        hudObserver = environment.hud.$visible.map { $0 != nil }.removeDuplicates().sink { [weak self] visible in
+        let hud = environment.hud
+        model.hudVisible = hud.visible != nil
+        hudObserver = ValueObserver({ hud.visible != nil }) { [weak self] visible in
             self?.model.hudVisible = visible
         }
     }
