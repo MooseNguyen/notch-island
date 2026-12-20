@@ -89,4 +89,11 @@ enum DockTab: String, CaseIterable, Codable, Identifiable {
         let wanted = Set(enabled + [tab])
         return order.filter(wanted.contains)
     }
+
+    /// The tab the notch opens on: the one used last, or the agents while the notch says that
+    /// one of them needs an answer.
+    static func toOpen(selected: DockTab, enabled: [DockTab], showing activity: LiveActivity?) -> DockTab {
+        if case .agentsWaiting = activity, enabled.contains(.agents) { return .agents }
+        return enabled.contains(selected) ? selected : enabled.first ?? selected
+    }
 }

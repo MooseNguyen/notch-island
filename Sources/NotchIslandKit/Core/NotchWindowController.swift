@@ -191,10 +191,8 @@ final class NotchWindowController {
     func open() {
         cancelPendingHover()
         guard !model.isOpen else { return }
-        if !environment.settings.enabledTabs.contains(model.selectedTab),
-           let first = environment.settings.enabledTabs.first {
-            model.selectedTab = first
-        }
+        let tab = DockTab.toOpen(selected: model.selectedTab, enabled: environment.settings.enabledTabs, showing: environment.activities.current)
+        if tab != model.selectedTab { model.selectedTab = tab }
         enteredSinceOpen = hotZone().contains(NSEvent.mouseLocation)
         model.isOpen = true
         model.react(.greeting)

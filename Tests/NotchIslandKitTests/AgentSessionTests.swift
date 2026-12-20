@@ -188,6 +188,14 @@ struct AgentsWaitingTests {
         #expect(FaceMood.resolve(isOpen: false, activity: waiting) == .alert)
     }
 
+    @Test func openingTheNotchOnAWaitShowsTheAgents() {
+        let waiting = LiveActivity.agentsWaiting(count: 1)
+        #expect(DockTab.toOpen(selected: .music, enabled: [.island, .music, .agents], showing: waiting) == .agents)
+        #expect(DockTab.toOpen(selected: .music, enabled: [.island, .music], showing: waiting) == .music)
+        #expect(DockTab.toOpen(selected: .music, enabled: [.island, .music, .agents], showing: .agentsDone(count: 1)) == .music)
+        #expect(DockTab.toOpen(selected: .music, enabled: [.island, .agents], showing: nil) == .island)
+    }
+
     @Test func doneIsHeldBackOnlyWhenTheOthersFillTheRoom() {
         #expect(RunningBand.showsDone(1, running: 1, waiting: 0))
         #expect(RunningBand.showsDone(1, running: 0, waiting: 1))
@@ -201,13 +209,7 @@ struct AgentServiceTests {
     @Test func aWaitIsAnnouncedAndGoesAwayWithTheAnswer() async throws {
         let home = makeTemporaryDirectory()
         defer { deleteFile(home) }
-        makeFolder(named: ".claude", in: home)
-        let claude = home.appendingPathComponent(".claude")
-        makeFolder(named: "sessions", in: claude)
-        let file = claude.appendingPathComponent("sessions").appendingPathComponent("1.json")
-        func write(_ status: String) {
-            writeText(#"{"pid":\#(ownProcessID()),"sessionId":"a","status":"\#(status)"}"#, to: file)
-        }
+        let write = sessionWriter(in: home)
         write("busy")
         let settings = AppSettings(defaults: freshDefaults())
         let activities = LiveActivityCenter()
@@ -232,6 +234,61 @@ struct AgentServiceTests {
         settings.agentsBesideEyes = false
         try await wait { service.waitingCount == 0 }
         #expect(activities.current == nil)
+    }
+
+    @Test func aWaitIsHeardAndRemindedOfOnce() async throws {
+        let home = makeTemporaryDirectory()
+        defer { deleteFile(home) }
+        let write = sessionWriter(in: home)
+        write("busy")
+        let settings = AppSettings(defaults: freshDefaults())
+        var sounds = 0
+        let service = AgentService(settings: settings, activities: LiveActivityCenter(), home: home, reminderDelay: 0.3, playSound: { sounds += 1 })
+        service.start()
+        try await wait { service.runningCount == 1 }
+
+        write("waiting")
+        try await wait { sounds == 1 }
+        try await wait { sounds == 2 }
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(sounds == 2)
+    }
+
+    @Test func anAnswerCancelsTheReminder() async throws {
+        let home = makeTemporaryDirectory()
+        defer { deleteFile(home) }
+        let write = sessionWriter(in: home)
+        write("busy")
+        let settings = AppSettings(defaults: freshDefaults())
+        let activities = LiveActivityCenter()
+        var sounds = 0
+        let service = AgentService(settings: settings, activities: activities, home: home, reminderDelay: 2, playSound: { sounds += 1 })
+        service.start()
+        try await wait { service.runningCount == 1 }
+        write("waiting")
+        try await wait { sounds == 1 }
+        write("busy")
+        try await wait { service.waitingCount == 0 }
+        try await Task.sleep(for: .milliseconds(2300))
+        #expect(sounds == 1)
+        #expect(activities.current == nil)
+    }
+
+    @Test func withTheSoundOffItIsOnlyShown() async throws {
+        let home = makeTemporaryDirectory()
+        defer { deleteFile(home) }
+        let write = sessionWriter(in: home)
+        write("busy")
+        let settings = AppSettings(defaults: freshDefaults())
+        settings.agentSound = false
+        let activities = LiveActivityCenter()
+        var sounds = 0
+        let service = AgentService(settings: settings, activities: activities, home: home, playSound: { sounds += 1 })
+        service.start()
+        try await wait { service.runningCount == 1 }
+        write("waiting")
+        try await wait { activities.current == .agentsWaiting(count: 1) }
+        #expect(sounds == 0)
     }
 
     /// Gives file events up to five seconds to arrive.

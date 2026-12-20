@@ -394,3 +394,12 @@ func commitFile(_ text: String, in repo: URL) throws {
     try runGit(["add", "."], in: repo)
     try runGit(["commit", "--quiet", "-m", text], in: repo)
 }
+
+/// Writes the status of one session, as Claude Code would.
+func sessionWriter(in home: URL) -> (String) -> Void {
+    makeFolder(named: ".claude", in: home)
+    let claude = home.appendingPathComponent(".claude")
+    makeFolder(named: "sessions", in: claude)
+    let file = claude.appendingPathComponent("sessions").appendingPathComponent("1.json")
+    return { writeText(#"{"pid":\#(ownProcessID()),"sessionId":"a","status":"\#($0)"}"#, to: file) }
+}
