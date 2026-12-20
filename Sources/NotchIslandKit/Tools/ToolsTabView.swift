@@ -5,13 +5,12 @@ struct ToolsTabView: View {
     let model: NotchViewModel
     let clipboard: ClipboardService
     @ObservedObject var keepAwake: KeepAwake
-    let notes: QuickNoteStore
+    @ObservedObject var notes: QuickNoteService
     @ObservedObject var drafts: ToolDrafts
     let shortcuts: ShortcutsService
     @ObservedObject var microphone: MicrophoneService
     let onSettings: () -> Void
 
-    @State private var noteStatus: String?
     @Environment(\.react) private var react
     @State private var pickedColor: String?
 
@@ -40,26 +39,44 @@ struct ToolsTabView: View {
                     toolButton("Settings", symbol: "gearshape.fill", action: onSettings)
                 }
                 ShortcutsRow(shortcuts: shortcuts)
-                PlaceholderEditor(text: $drafts.note, placeholder: "Quick note, saved to a text file")
+                PlaceholderEditor(text: $drafts.note, placeholder: "Quick note, saved to Apple Notes")
             }
             VStack(spacing: 8) {
-                PillButton(title: "Save", action: saveNote)
+                PillButton(title: notes.status == .saving ? "Saving…" : "Save", action: notes.save)
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(drafts.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .help("Save (⌘↩)")
-                CircleButton(symbol: "doc.text", label: "Open the notes file") {
-                    NSWorkspace.shared.open(notes.file)
-                }
-                .disabled(notes.contents() == nil)
-                if let noteStatus {
-                    Text(noteStatus)
-                        .font(.system(size: 10))
-                        .foregroundStyle(Theme.secondaryText)
-                        .multilineTextAlignment(.center)
-                }
+                    .disabled(notes.status == .saving || drafts.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help("Save as a new note in the “\(AppleNotes.folder)” folder of Apple Notes (⌘↩)")
+                CircleButton(symbol: "note.text", label: "Open Notes", action: AppleNotes.open)
+                noteMessage
             }
             .frame(width: 80)
         }
+        .onChange(of: notes.status) { _, status in
+            switch status {
+            case .saved: react(.saved)
+            case .failed: react(.failed)
+            case .idle, .saving: break
+            }
+        }
+        .onDisappear(perform: notes.clearSaved)
+    }
+
+    @ViewBuilder private var noteMessage: some View {
+        switch notes.status {
+        case .idle, .saving: EmptyView()
+        case .saved: message("Saved")
+        case .failed(.denied): AutomationNotice().multilineTextAlignment(.center)
+        case .failed(.timedOut): message("Notes didn’t answer. Look there before saving again.")
+        case .failed(.notRunning): message("Couldn’t open Notes.")
+        case .failed(.failed): message("Couldn’t save the note.")
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .foregroundStyle(Theme.secondaryText)
+            .multilineTextAlignment(.center)
     }
 
     private func toolButton(_ title: String, symbol: String, isOn: Bool = false, onColor: Color = Theme.accent, action: @escaping () -> Void) -> some View {
@@ -77,18 +94,6 @@ struct ToolsTabView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-
-    private func saveNote() {
-        do {
-            try notes.append(drafts.note)
-            drafts.note = ""
-            noteStatus = "Saved"
-            react(.saved)
-        } catch {
-            noteStatus = "Could not save the note."
-            react(.failed)
-        }
     }
 
     private func pickColor() {

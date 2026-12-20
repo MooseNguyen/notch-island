@@ -227,18 +227,3 @@ enum SpotifyArtwork {
         return host == "scdn.co" || host.hasSuffix(".scdn.co")
     }
 }
-
-enum AutomationProblem: Equatable {
-    /// The user said no in System Settings → Privacy & Security → Automation.
-    case denied
-    case notRunning
-    case failed
-
-    init(errorCode: Int) {
-        switch errorCode {
-        case -1743: self = .denied
-        case -600: self = .notRunning
-        default: self = .failed
-        }
-    }
-}

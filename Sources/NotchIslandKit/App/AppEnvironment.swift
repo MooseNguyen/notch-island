@@ -17,8 +17,8 @@ final class AppEnvironment {
     let systemStats = SystemStats()
     let audioOutput = AudioOutputService()
     let keepAwake = KeepAwake()
-    let quickNotes = QuickNoteStore()
     let toolDrafts = ToolDrafts()
+    let quickNotes: QuickNoteService
     let snippets = SnippetStore()
     let clipboardTab = ClipboardTabState()
     let dev: DevService
@@ -58,6 +58,7 @@ final class AppEnvironment {
 
     init(settings: AppSettings = AppSettings()) {
         self.settings = settings
+        quickNotes = QuickNoteService(drafts: toolDrafts)
         power = PowerService(activities: activities)
         hud = HUDService(settings: settings, screen: screen)
         mediaKeys = MediaKeyInterceptor(handle: hud.handle)
