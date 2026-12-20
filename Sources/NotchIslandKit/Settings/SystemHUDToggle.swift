@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The switch that hides the macOS overlay, with a hint while the permission is missing.
 struct SystemHUDToggle: View {
-    @ObservedObject var settings: AppSettings
+    let settings: AppSettings
     let mediaKeys: MediaKeyInterceptor
 
     var body: some View {

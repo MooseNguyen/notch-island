@@ -15,7 +15,7 @@ import SwiftUI
 /// activities, so a Pomodoro tick (every second) doesn't re-evaluate the whole open notch.
 struct ActivityEyes: View {
     let model: NotchViewModel
-    @ObservedObject var activities: LiveActivityCenter
+    let activities: LiveActivityCenter
 
     var body: some View {
         IslandEyes(model: model, activity: activities.current)

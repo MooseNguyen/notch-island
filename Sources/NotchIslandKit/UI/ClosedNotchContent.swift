@@ -4,7 +4,7 @@ import SwiftUI
 /// finished CI builds and Claude sessions beside them), or the volume or brightness strip while it shows.
 struct ClosedNotchContent: View {
     let model: NotchViewModel
-    @ObservedObject private var activities: LiveActivityCenter
+    private let activities: LiveActivityCenter
     private let hud: HUDService
     private let agents: AgentService
     private let nowPlaying: NowPlayingService
@@ -12,7 +12,7 @@ struct ClosedNotchContent: View {
 
     init(model: NotchViewModel, environment: AppEnvironment) {
         self.model = model
-        _activities = ObservedObject(wrappedValue: environment.activities)
+        activities = environment.activities
         hud = environment.hud
         agents = environment.agents
         nowPlaying = environment.nowPlaying

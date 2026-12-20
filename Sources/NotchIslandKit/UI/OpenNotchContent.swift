@@ -6,7 +6,7 @@ struct OpenNotchContent: View {
     let model: NotchViewModel
     let environment: AppEnvironment
     let onSettings: () -> Void
-    @ObservedObject private var settings: AppSettings
+    private let settings: AppSettings
     @State private var dropTargeted = false
     @State private var dropZone: DropZone = .tray
     @State private var dropWidth: CGFloat = 0
@@ -15,7 +15,7 @@ struct OpenNotchContent: View {
         self.model = model
         self.environment = environment
         self.onSettings = onSettings
-        _settings = ObservedObject(wrappedValue: environment.settings)
+        settings = environment.settings
     }
 
     var body: some View {

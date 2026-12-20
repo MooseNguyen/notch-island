@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import Darwin
 import Observation
 import os
@@ -43,7 +42,7 @@ final class DevService {
     /// Its own queue: a Docker that doesn't answer must not hold up the rest.
     private let dockerQueue = DispatchQueue(label: "dev.notchisland.devtab.docker", qos: .utility)
     @ObservationIgnored private var timers: [Timer] = []
-    @ObservationIgnored private var folderObserver: AnyCancellable?
+    @ObservationIgnored private var folderObserver: ValueObserver<[String]>?
     @ObservationIgnored private var portsInFlight = false
     @ObservationIgnored private var reposInFlight = false
     @ObservationIgnored private var jobsInFlight = false
@@ -54,9 +53,7 @@ final class DevService {
     init(settings: AppSettings, dockerCandidates: [String] = DockerPS.candidates(home: NSHomeDirectory())) {
         self.settings = settings
         self.dockerCandidates = dockerCandidates
-        folderObserver = settings.$devFolders.dropFirst().sink { [weak self] _ in
-            DispatchQueue.main.async { self?.refreshRepos() }
-        }
+        folderObserver = ValueObserver({ settings.devFolders }) { [weak self] _ in self?.refreshRepos() }
     }
 
     var folderURLs: [URL] { settings.devFolders.map { URL(fileURLWithPath: $0, isDirectory: true) } }

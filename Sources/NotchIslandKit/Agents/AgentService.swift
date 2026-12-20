@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import Observation
 
 /// Claude Code sessions on this Mac, read from the files Claude keeps. Nothing is polled:
@@ -30,7 +29,7 @@ final class AgentService {
     @ObservationIgnored private var exits: [Int32: DispatchSourceProcess] = [:]
     @ObservationIgnored private var inFlight = false
     @ObservationIgnored private var changedInFlight = false
-    @ObservationIgnored private var settingObserver: AnyCancellable?
+    @ObservationIgnored private var settingObserver: ValueObserver<Bool>?
     /// The system sound played when a session starts waiting, and once more if it isn't answered.
     private static let waitingSound = "Ping"
     private let reminderDelay: TimeInterval
@@ -55,15 +54,10 @@ final class AgentService {
     }
 
     func start() {
-        settingObserver = settings.$agentsBesideEyes.dropFirst().sink { [weak self] _ in
-            // The setting changes after this runs.
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if !self.settings.agentsBesideEyes {
-                    self.activities.clearFinished(keeping: FinishedWork(builds: self.activities.finished.builds))
-                }
-                self.updateWatching()
-            }
+        settingObserver = ValueObserver({ [settings] in settings.agentsBesideEyes }) { [weak self] shown in
+            guard let self else { return }
+            if !shown { self.activities.clearFinished(keeping: FinishedWork(builds: self.activities.finished.builds)) }
+            self.updateWatching()
         }
         updateWatching()
     }

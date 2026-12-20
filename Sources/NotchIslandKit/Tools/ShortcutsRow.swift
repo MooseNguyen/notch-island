@@ -3,7 +3,7 @@ import SwiftUI
 /// Pinned shortcuts as buttons (click to run) and an "All Shortcuts" menu to run, pin or
 /// unpin any of them.
 struct ShortcutsRow: View {
-    @ObservedObject var shortcuts: ShortcutsService
+    let shortcuts: ShortcutsService
 
     var body: some View {
         HStack(spacing: 8) {

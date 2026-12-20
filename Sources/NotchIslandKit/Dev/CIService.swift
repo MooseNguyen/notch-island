@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import Observation
 
 /// GitHub Actions runs of the Dev folder's repositories, read through the GitHub CLI so the
@@ -31,7 +30,8 @@ final class CIService {
     private var runsByRepo: [String: [CIRun]] = [:]
     @ObservationIgnored private var runWatch = CIRunWatch()
     @ObservationIgnored private var reviewWatch = PRReviewWatch()
-    @ObservationIgnored private var settingsObservers: [AnyCancellable] = []
+    @ObservationIgnored private var watchObserver: ValueObserver<Bool>?
+    @ObservationIgnored private var folderObserver: ValueObserver<[String]>?
     /// When every repository was last asked; between full looks only building ones are.
     @ObservationIgnored private var lastFullLook = Date.distantPast
     /// The GitHub repository of each folder, read once. Touched only on `queue`.
@@ -48,18 +48,12 @@ final class CIService {
     /// Starts watching in the background (if the setting is on) and follows sleep and lock.
     func start() {
         screen.onChange { [weak self] _ in self?.pollingConditionsChanged() }
-        settingsObservers = [
-            settings.$ciWatchInBackground.dropFirst().sink { [weak self] watches in
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    if !watches { self.activities.clearFinished(keeping: FinishedWork(sessions: self.activities.finished.sessions)) }
-                    self.pollingConditionsChanged()
-                }
-            },
-            settings.$devFolders.dropFirst().sink { [weak self] _ in
-                DispatchQueue.main.async { self?.refresh() }
-            },
-        ]
+        watchObserver = ValueObserver({ [settings] in settings.ciWatchInBackground }) { [weak self] watches in
+            guard let self else { return }
+            if !watches { self.activities.clearFinished(keeping: FinishedWork(sessions: self.activities.finished.sessions)) }
+            self.pollingConditionsChanged()
+        }
+        folderObserver = ValueObserver({ [settings] in settings.devFolders }) { [weak self] _ in self?.refresh() }
         refresh()
     }
 

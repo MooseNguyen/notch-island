@@ -1,7 +1,9 @@
 import Foundation
+import Observation
 
 /// User preferences, persisted in UserDefaults.
-final class AppSettings: ObservableObject {
+@Observable
+final class AppSettings {
     private enum Key {
         static let enabledTabs = "enabledTabs"
         static let tabOrder = "tabOrder"
@@ -34,48 +36,48 @@ final class AppSettings: ObservableObject {
 
     private let defaults: UserDefaults
 
-    @Published var enabledTabs: [DockTab] { didSet { defaults.set(enabledTabs.map(\.rawValue), forKey: Key.enabledTabs) } }
+    var enabledTabs: [DockTab] { didSet { defaults.set(enabledTabs.map(\.rawValue), forKey: Key.enabledTabs) } }
     /// Every tab in the user's order, so a tab that is switched off keeps its place.
-    @Published var tabOrder: [DockTab] {
+    var tabOrder: [DockTab] {
         didSet {
             defaults.set(tabOrder.map(\.rawValue), forKey: Key.tabOrder)
             enabledTabs = tabOrder.filter(enabledTabs.contains)
         }
     }
-    @Published var openOnHover: Bool { didSet { defaults.set(openOnHover, forKey: Key.openOnHover) } }
-    @Published var eyesEnabled: Bool { didSet { defaults.set(eyesEnabled, forKey: Key.eyesEnabled) } }
-    @Published var focusMinutes: Int { didSet { defaults.set(focusMinutes, forKey: Key.focusMinutes) } }
-    @Published var breakMinutes: Int { didSet { defaults.set(breakMinutes, forKey: Key.breakMinutes) } }
-    @Published var worldClocks: [String] { didSet { defaults.set(worldClocks, forKey: Key.worldClocks) } }
-    @Published var captureAnimationsEnabled: Bool { didSet { defaults.set(captureAnimationsEnabled, forKey: Key.captureAnimationsEnabled) } }
-    @Published var hudEnabled: Bool { didSet { defaults.set(hudEnabled, forKey: Key.hudEnabled) } }
+    var openOnHover: Bool { didSet { defaults.set(openOnHover, forKey: Key.openOnHover) } }
+    var eyesEnabled: Bool { didSet { defaults.set(eyesEnabled, forKey: Key.eyesEnabled) } }
+    var focusMinutes: Int { didSet { defaults.set(focusMinutes, forKey: Key.focusMinutes) } }
+    var breakMinutes: Int { didSet { defaults.set(breakMinutes, forKey: Key.breakMinutes) } }
+    var worldClocks: [String] { didSet { defaults.set(worldClocks, forKey: Key.worldClocks) } }
+    var captureAnimationsEnabled: Bool { didSet { defaults.set(captureAnimationsEnabled, forKey: Key.captureAnimationsEnabled) } }
+    var hudEnabled: Bool { didSet { defaults.set(hudEnabled, forKey: Key.hudEnabled) } }
     /// Handle the volume and brightness keys ourselves, so macOS shows no overlay. Needs Accessibility.
-    @Published var hidesSystemHUD: Bool { didSet { defaults.set(hidesSystemHUD, forKey: Key.hidesSystemHUD) } }
-    @Published var screenshotsToTray: Bool { didSet { defaults.set(screenshotsToTray, forKey: Key.screenshotsToTray) } }
-    @Published var timerSound: Bool { didSet { defaults.set(timerSound, forKey: Key.timerSound) } }
+    var hidesSystemHUD: Bool { didSet { defaults.set(hidesSystemHUD, forKey: Key.hidesSystemHUD) } }
+    var screenshotsToTray: Bool { didSet { defaults.set(screenshotsToTray, forKey: Key.screenshotsToTray) } }
+    var timerSound: Bool { didSet { defaults.set(timerSound, forKey: Key.timerSound) } }
     /// Keep news that can wait until a focus phase is over.
-    @Published var quietFocus: Bool { didSet { defaults.set(quietFocus, forKey: Key.quietFocus) } }
+    var quietFocus: Bool { didSet { defaults.set(quietFocus, forKey: Key.quietFocus) } }
     /// Say when an app keeps the processor busy for minutes.
-    @Published var busyAppAlerts: Bool { didSet { defaults.set(busyAppAlerts, forKey: Key.busyAppAlerts) } }
-    @Published var batteryAlerts: Bool { didSet { defaults.set(batteryAlerts, forKey: Key.batteryAlerts) } }
+    var busyAppAlerts: Bool { didSet { defaults.set(busyAppAlerts, forKey: Key.busyAppAlerts) } }
+    var batteryAlerts: Bool { didSet { defaults.set(batteryAlerts, forKey: Key.batteryAlerts) } }
     /// Low-battery warning level for the Mac and Bluetooth devices; the Mac also warns at 10 %.
-    @Published var batteryAlertPercent: Int { didSet { defaults.set(batteryAlertPercent, forKey: Key.batteryAlertPercent) } }
+    var batteryAlertPercent: Int { didSet { defaults.set(batteryAlertPercent, forKey: Key.batteryAlertPercent) } }
     /// The folders the Dev tab scans for git repositories; never empty.
-    @Published var devFolders: [String] { didSet { defaults.set(devFolders, forKey: Key.devFolders) } }
+    var devFolders: [String] { didSet { defaults.set(devFolders, forKey: Key.devFolders) } }
     /// A notch on every display, or only on the notched (else primary) one.
-    @Published var showOnAllDisplays: Bool { didSet { defaults.set(showOnAllDisplays, forKey: Key.showOnAllDisplays) } }
+    var showOnAllDisplays: Bool { didSet { defaults.set(showOnAllDisplays, forKey: Key.showOnAllDisplays) } }
     /// Identifiers of the shortcuts pinned in the Tools tab (at most `ShortcutPins.limit`).
-    @Published var pinnedShortcuts: [String] { didSet { defaults.set(pinnedShortcuts, forKey: Key.pinnedShortcuts) } }
+    var pinnedShortcuts: [String] { didSet { defaults.set(pinnedShortcuts, forKey: Key.pinnedShortcuts) } }
     /// Release builds look for a newer version on GitHub once a day.
-    @Published var checkForUpdates: Bool { didSet { defaults.set(checkForUpdates, forKey: Key.checkForUpdates) } }
+    var checkForUpdates: Bool { didSet { defaults.set(checkForUpdates, forKey: Key.checkForUpdates) } }
     /// Watch GitHub Actions runs while no CI card is open, for the closed notch and failure alerts.
-    @Published var ciWatchInBackground: Bool { didSet { defaults.set(ciWatchInBackground, forKey: Key.ciWatchInBackground) } }
+    var ciWatchInBackground: Bool { didSet { defaults.set(ciWatchInBackground, forKey: Key.ciWatchInBackground) } }
     /// Show running Claude Code sessions beside the eyes of the closed notch.
-    @Published var agentsBesideEyes: Bool { didSet { defaults.set(agentsBesideEyes, forKey: Key.agentsBesideEyes) } }
+    var agentsBesideEyes: Bool { didSet { defaults.set(agentsBesideEyes, forKey: Key.agentsBesideEyes) } }
     /// Play a sound when a Claude Code session needs an answer.
-    @Published var agentSound: Bool { didSet { defaults.set(agentSound, forKey: Key.agentSound) } }
+    var agentSound: Bool { didSet { defaults.set(agentSound, forKey: Key.agentSound) } }
     /// Say when a long terminal command ends.
-    @Published var commandAlerts: Bool { didSet { defaults.set(commandAlerts, forKey: Key.commandAlerts) } }
+    var commandAlerts: Bool { didSet { defaults.set(commandAlerts, forKey: Key.commandAlerts) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

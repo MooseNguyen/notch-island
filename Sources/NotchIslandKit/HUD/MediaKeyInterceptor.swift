@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import Observation
 
 /// How often to look for the Accessibility permission while it is missing; macOS sends no
@@ -29,7 +28,7 @@ final class MediaKeyInterceptor {
     @ObservationIgnored private var permissionTimer: Timer?
     /// When the wait began, or was last hurried up (system uptime).
     @ObservationIgnored private var waitingSince: TimeInterval = 0
-    @ObservationIgnored private var settingsObserver: AnyCancellable?
+    @ObservationIgnored private var settingsObserver: ValueObserver<Bool>?
 
     /// - Parameter handle: applies a press; false returns the key to macOS.
     init(handle: @escaping (MediaKeyEvent) -> Bool) {
@@ -40,12 +39,12 @@ final class MediaKeyInterceptor {
 
     /// Follows the settings from now on. Never asks for the permission by itself.
     func start(settings: AppSettings) {
-        settingsObserver = settings.$hudEnabled
-            .combineLatest(settings.$hidesSystemHUD) { $0 && $1 }
-            .removeDuplicates()
-            .sink { [weak self] wanted in
-                if wanted { self?.turnOn() } else { self?.turnOff() }
-            }
+        let wanted = { settings.hudEnabled && settings.hidesSystemHUD }
+        let follow: (Bool) -> Void = { [weak self] wanted in
+            if wanted { self?.turnOn() } else { self?.turnOff() }
+        }
+        follow(wanted())
+        settingsObserver = ValueObserver(wanted, onChange: follow)
     }
 
     /// Shows the macOS prompt that leads to the Accessibility list (nothing once allowed).

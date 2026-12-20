@@ -171,7 +171,7 @@ private struct WeatherLine: View {
 }
 
 private struct WorldClockCard: View {
-    @ObservedObject var settings: AppSettings
+    let settings: AppSettings
     let weather: WeatherService
 
     var body: some View {

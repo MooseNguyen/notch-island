@@ -5,13 +5,13 @@ struct NotchRootView: View {
     let model: NotchViewModel
     let environment: AppEnvironment
     let onSettings: () -> Void
-    @ObservedObject private var settings: AppSettings
+    private let settings: AppSettings
 
     init(model: NotchViewModel, environment: AppEnvironment, onSettings: @escaping () -> Void) {
         self.model = model
         self.environment = environment
         self.onSettings = onSettings
-        _settings = ObservedObject(wrappedValue: environment.settings)
+        settings = environment.settings
     }
 
     private var ear: CGFloat { NotchWindowController.earRadius }

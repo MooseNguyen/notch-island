@@ -1,14 +1,16 @@
 import AppKit
+import Observation
 import os
 
 /// Lists and runs the user's shortcuts through Apple's `/usr/bin/shortcuts`, which needs no
 /// permission. A shortcut may itself ask for access when it runs; that prompt is macOS's.
-final class ShortcutsService: ObservableObject {
+@Observable
+final class ShortcutsService {
     /// nil until the first list arrives (or when listing failed).
-    @Published private(set) var items: [ShortcutItem]?
-    @Published private(set) var running: Set<String> = []
+    private(set) var items: [ShortcutItem]?
+    private(set) var running: Set<String> = []
     /// Shown briefly under the row after a shortcut fails.
-    @Published private(set) var failure: String?
+    private(set) var failure: String?
 
     private let settings: AppSettings
     private let queue = DispatchQueue(label: "dev.notchisland.shortcuts", qos: .userInitiated)
@@ -56,7 +58,6 @@ final class ShortcutsService: ObservableObject {
     var canPinMore: Bool { settings.pinnedShortcuts.count < ShortcutPins.limit }
 
     func togglePin(_ item: ShortcutItem) {
-        objectWillChange.send()
         settings.pinnedShortcuts = isPinned(item)
             ? ShortcutPins.unpinning(item.id, from: settings.pinnedShortcuts)
             : ShortcutPins.pinning(item.id, to: settings.pinnedShortcuts)

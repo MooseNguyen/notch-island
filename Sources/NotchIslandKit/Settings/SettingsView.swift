@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct SettingsView: View {
-    @ObservedObject var settings: AppSettings
+    @Bindable var settings: AppSettings
     let launchAtLogin: LaunchAtLogin
     let hotKeyAvailable: Bool
     let micHotKeyAvailable: Bool

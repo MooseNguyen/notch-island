@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import Observation
 import os
 
@@ -16,7 +15,7 @@ final class PomodoroService {
     /// The system sound played when a phase runs out.
     static let alertSound = "Glass"
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var settingsObservers: Set<AnyCancellable> = []
+    @ObservationIgnored private var lengthObserver: ValueObserver<[Int]>?
     private let historyStore: FocusHistoryStore
 
     init(settings: AppSettings, activities: LiveActivityCenter, historyStore: FocusHistoryStore = .standard) {
@@ -26,8 +25,10 @@ final class PomodoroService {
         history = historyStore.load()
         state = Pomodoro(focusMinutes: settings.focusMinutes, breakMinutes: settings.breakMinutes)
         // New durations apply from the next phase that starts.
-        settings.$focusMinutes.sink { [weak self] in self?.state.focusMinutes = $0 }.store(in: &settingsObservers)
-        settings.$breakMinutes.sink { [weak self] in self?.state.breakMinutes = $0 }.store(in: &settingsObservers)
+        lengthObserver = ValueObserver({ [settings.focusMinutes, settings.breakMinutes] }) { [weak self] _ in
+            self?.state.focusMinutes = settings.focusMinutes
+            self?.state.breakMinutes = settings.breakMinutes
+        }
     }
 
     var remaining: TimeInterval { state.remaining(now: now) }

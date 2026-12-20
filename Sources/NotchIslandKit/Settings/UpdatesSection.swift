@@ -4,7 +4,7 @@ import SwiftUI
 /// release is out.
 struct UpdatesSection: View {
     let updates: UpdateService
-    @ObservedObject var settings: AppSettings
+    @Bindable var settings: AppSettings
 
     var body: some View {
         Section("Updates") {
