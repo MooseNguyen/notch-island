@@ -26,7 +26,7 @@ struct MusicTabView: View {
                         .accessibilityElement(children: .combine)
                         Timeline(nowPlaying: nowPlaying, track: track)
                         if let player = track.player, nowPlaying.deniedPlayer == player {
-                            AutomationNotice(nowPlaying: nowPlaying)
+                            AutomationNotice()
                         } else {
                             TransportControls(nowPlaying: nowPlaying, track: track, compact: false)
                         }

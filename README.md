@@ -67,7 +67,8 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     shows how it was read, Return adds it to your default calendar, and Undo is offered for
     a few seconds. Events last an hour unless a range is typed; a day without a time is all day.
   - Tools: colour picker, keep awake, microphone mute (also **⌃⌥M** anywhere; the notch
-    shows "Mic off" while muted and the app unmutes on quit what it muted), quick notes, a full-size JSON editor
+    shows "Mic off" while muted and the app unmutes on quit what it muted), quick notes (⌘↩ saves a new note in the
+    "NotchIsland" folder of Apple Notes), a full-size JSON editor
     (format, minify, or compare two texts: lines that differ show in red with their line
     numbers), and your
     shortcuts from the Shortcuts app: pin up to four as buttons (click to run) and run, pin or
@@ -175,6 +176,7 @@ Quit from the menu-bar capsule icon → **Quit NotchIsland**.
 | Desktop folder, or the folder you save screenshots to if macOS protects it | First launch (screenshot watcher) | Screenshot animation, new screenshots in the Tray |
 | Downloads folder | First launch (download watcher) | Download-in-progress wing |
 | Automation (Spotify, Music) | Only if the media adapter is unavailable: the first time you use the play buttons, or the card or Music tab shows while a player is open | Play/pause/skip and cover art |
+| Automation (Notes) | First time you save a quick note | Adding the note to Apple Notes, which syncs it if your account does (iCloud) |
 | Camera | You press **Show Camera** on the Mirror card | Mirror card on the Island tab |
 | Accessibility | You turn on **Hide the macOS volume and brightness overlay** in Settings (off by default) | Taking the volume and brightness keys |
 | Location | The Clock & Weather card first shows (Island tab) | The weather where you are |
@@ -211,7 +213,7 @@ Everything lives in `~/Library/Application Support/NotchIsland/`:
   can't be saved as snippets, and the editor warns when the text looks like a secret. A file
   that can't be read is renamed to `snippets-unreadable-….json`, never overwritten.
 - `tray/tray.json` — file bookmarks for the Tray.
-- `QuickNotes.md` — quick notes, one bullet per note.
+- `QuickNotes.md` — quick notes from earlier versions. New ones go to Apple Notes.
 - `focus-history.json` — completed focus sessions and minutes per day, last 30 days.
 
 Settings, including the identifiers of pinned shortcuts, are in `UserDefaults` (`dev.notchisland.app`). "Open at login" is stored by macOS

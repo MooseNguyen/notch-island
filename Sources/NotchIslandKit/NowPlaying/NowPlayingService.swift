@@ -99,11 +99,6 @@ final class NowPlayingService: ObservableObject {
         }
     }
 
-    func openAutomationSettings() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") else { return }
-        NSWorkspace.shared.open(url)
-    }
-
     // MARK: - State
 
     private func receive(_ update: MediaRemoteUpdate) {
@@ -230,7 +225,7 @@ final class NowPlayingService: ObservableObject {
                 DispatchQueue.main.async { completion(nil) }
                 return
             }
-            let permission = Self.permission(for: player, ask: interactive)
+            let permission = Automation.permission(for: player.bundleID, ask: interactive)
             guard permission == noErr else {
                 DispatchQueue.main.async {
                     if permission == OSStatus(errAEEventNotPermitted) { self?.deniedPlayer = player }
@@ -266,12 +261,5 @@ final class NowPlayingService: ObservableObject {
 
     private static func isRunning(_ player: MusicPlayer) -> Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: player.bundleID).isEmpty
-    }
-
-    /// noErr when allowed. With `ask`, macOS shows its prompt the first time.
-    private static func permission(for player: MusicPlayer, ask: Bool) -> OSStatus {
-        let target = NSAppleEventDescriptor(bundleIdentifier: player.bundleID)
-        guard let address = target.aeDesc else { return OSStatus(procNotFound) }
-        return AEDeterminePermissionToAutomateTarget(address, typeWildCard, typeWildCard, ask)
     }
 }

@@ -17,7 +17,7 @@ struct NowPlayingCard: View {
                     .buttonStyle(.plain)
                     .help("Open the Music tab")
                     if let player = track.player, nowPlaying.deniedPlayer == player {
-                        AutomationNotice(nowPlaying: nowPlaying)
+                        AutomationNotice()
                     } else {
                         TransportControls(nowPlaying: nowPlaying, track: track, compact: true)
                     }
@@ -124,10 +124,8 @@ struct TransportControls: View {
 }
 
 struct AutomationNotice: View {
-    @ObservedObject var nowPlaying: NowPlayingService
-
     var body: some View {
-        Button("Allow control in Settings…", action: nowPlaying.openAutomationSettings)
+        Button("Allow control in Settings…", action: Automation.openSettings)
             .buttonStyle(.plain)
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(.orange)
