@@ -27,11 +27,19 @@ final class LiveActivityCenter: ObservableObject {
         let kind: CaptureKind
     }
 
+    /// The news kept back while the user focuses; nil the rest of the time.
+    private var held: HeldNews?
+    var isQuiet: Bool { held != nil }
+
     private var active: [Int: LiveActivity] = [:]
     private var expiries: [Int: DispatchWorkItem] = [:]
 
     /// Shows `activity`, replacing any of the same kind. With `duration`, it clears itself.
     func post(_ activity: LiveActivity, duration: TimeInterval? = nil) {
+        if activity.canWait, held != nil {
+            held?.add(activity)
+            return
+        }
         let slot = activity.slot
         expiries[slot]?.cancel()
         expiries[slot] = nil
@@ -50,10 +58,26 @@ final class LiveActivityCenter: ObservableObject {
 
     /// Cheers for finished work and remembers it until the notch is opened.
     func post(finished work: FinishedWork, as activity: LiveActivity, duration: TimeInterval) {
+        if held != nil {
+            held?.add(activity, finished: work)
+            return
+        }
         finished.add(work)
         post(activity, duration: duration)
         // Not when something more important shows, such as a failure at the same moment.
         if current == activity { light(.success) }
+    }
+
+    /// Keeps news that can wait back while `quiet`, then tells it in one go.
+    func setQuiet(_ quiet: Bool) {
+        guard quiet != isQuiet else { return }
+        guard let news = held else {
+            held = HeldNews()
+            return
+        }
+        held = nil
+        if news.finished != FinishedWork() { finished.add(news.finished) }
+        if let activity = news.activity { post(activity, duration: MissedNews.displaySeconds) }
     }
 
     /// The notch was looked at, or (`keeping` one kind) the other kind is no longer watched.

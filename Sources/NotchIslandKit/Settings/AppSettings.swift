@@ -15,6 +15,7 @@ final class AppSettings: ObservableObject {
         static let hidesSystemHUD = "hidesSystemHUD"
         static let screenshotsToTray = "screenshotsToTray"
         static let timerSound = "timerSound"
+        static let quietFocus = "quietFocus"
         static let batteryAlerts = "batteryAlerts"
         static let batteryAlertPercent = "batteryAlertPercent"
         static let knownTabs = "knownTabs"
@@ -51,6 +52,8 @@ final class AppSettings: ObservableObject {
     @Published var hidesSystemHUD: Bool { didSet { defaults.set(hidesSystemHUD, forKey: Key.hidesSystemHUD) } }
     @Published var screenshotsToTray: Bool { didSet { defaults.set(screenshotsToTray, forKey: Key.screenshotsToTray) } }
     @Published var timerSound: Bool { didSet { defaults.set(timerSound, forKey: Key.timerSound) } }
+    /// Keep news that can wait until a focus phase is over.
+    @Published var quietFocus: Bool { didSet { defaults.set(quietFocus, forKey: Key.quietFocus) } }
     @Published var batteryAlerts: Bool { didSet { defaults.set(batteryAlerts, forKey: Key.batteryAlerts) } }
     /// Low-battery warning level for the Mac and Bluetooth devices; the Mac also warns at 10 %.
     @Published var batteryAlertPercent: Int { didSet { defaults.set(batteryAlertPercent, forKey: Key.batteryAlertPercent) } }
@@ -97,6 +100,7 @@ final class AppSettings: ObservableObject {
         hidesSystemHUD = defaults.object(forKey: Key.hidesSystemHUD) as? Bool ?? false
         screenshotsToTray = defaults.object(forKey: Key.screenshotsToTray) as? Bool ?? true
         timerSound = defaults.object(forKey: Key.timerSound) as? Bool ?? true
+        quietFocus = defaults.object(forKey: Key.quietFocus) as? Bool ?? true
         batteryAlerts = defaults.object(forKey: Key.batteryAlerts) as? Bool ?? true
         checkForUpdates = defaults.object(forKey: Key.checkForUpdates) as? Bool ?? true
         ciWatchInBackground = defaults.object(forKey: Key.ciWatchInBackground) as? Bool ?? true

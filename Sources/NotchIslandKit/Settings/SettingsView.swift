@@ -70,6 +70,10 @@ struct SettingsView: View {
                 Stepper("Focus: \(settings.focusMinutes) min", value: $settings.focusMinutes, in: 5...90, step: 5)
                 Stepper("Break: \(settings.breakMinutes) min", value: $settings.breakMinutes, in: 1...30)
                 Toggle("Play a sound when a timer phase ends", isOn: $settings.timerSound)
+                Toggle("Keep news back while you focus", isOn: $settings.quietFocus)
+                Text("Builds, reviews, finished sessions, commands, downloads and updates are summed up when the focus ends or is paused. Claude needing an answer, meetings and low batteries still show.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Battery") {
