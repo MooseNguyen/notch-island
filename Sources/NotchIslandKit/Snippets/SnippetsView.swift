@@ -3,8 +3,8 @@ import SwiftUI
 /// The Snippets side of the Clipboard tab: folders on the left, their snippets or the editor
 /// on the right.
 struct SnippetsView: View {
-    @ObservedObject var store: SnippetStore
-    @ObservedObject var state: ClipboardTabState
+    let store: SnippetStore
+    let state: ClipboardTabState
     let clipboard: ClipboardService
     let query: String
     @State private var copiedID: UUID?
@@ -85,8 +85,8 @@ struct SnippetFolderButtons: View {
 // MARK: - Folders
 
 private struct SnippetFolderList: View {
-    @ObservedObject var store: SnippetStore
-    @ObservedObject var state: ClipboardTabState
+    let store: SnippetStore
+    let state: ClipboardTabState
     @State private var naming: Naming?
     @State private var name = ""
     @State private var nameRejected = false
@@ -344,8 +344,8 @@ private struct SnippetCard: View {
 // MARK: - Editor
 
 private struct SnippetEditor: View {
-    @ObservedObject var store: SnippetStore
-    @ObservedObject var state: ClipboardTabState
+    let store: SnippetStore
+    let state: ClipboardTabState
     @Environment(\.react) private var react
     @FocusState private var titleFocused: Bool
 

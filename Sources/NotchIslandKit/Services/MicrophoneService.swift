@@ -1,5 +1,6 @@
 import AppKit
 import CoreAudio
+import Observation
 import os
 
 /// The default input device's mute switch. `CoreAudioMicrophones` is the real one; tests use
@@ -17,13 +18,14 @@ protocol MicrophoneControl: AnyObject {
 /// Mutes and unmutes the microphone for every app (⌃⌥M or the Mic button in Tools) and shows
 /// "Mic off" in the notch while it is muted, whoever muted it. When the app quits it unmutes
 /// the microphone it muted itself, so nobody is left muted without the warning.
-final class MicrophoneService: ObservableObject {
-    @Published private(set) var isMuted = false
+@Observable
+final class MicrophoneService {
+    private(set) var isMuted = false
 
     private let control: MicrophoneControl
     private let activities: LiveActivityCenter
     /// The device this app muted, so quitting unmutes only that.
-    private var mutedByUs: UInt32?
+    @ObservationIgnored private var mutedByUs: UInt32?
     private let log = Logger(subsystem: "dev.notchisland.app", category: "microphone")
 
     init(control: MicrophoneControl = CoreAudioMicrophones(), activities: LiveActivityCenter) {

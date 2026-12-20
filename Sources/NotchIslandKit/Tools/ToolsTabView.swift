@@ -4,11 +4,11 @@ import SwiftUI
 struct ToolsTabView: View {
     let model: NotchViewModel
     let clipboard: ClipboardService
-    @ObservedObject var keepAwake: KeepAwake
-    @ObservedObject var notes: QuickNoteService
-    @ObservedObject var drafts: ToolDrafts
+    let keepAwake: KeepAwake
+    let notes: QuickNoteService
+    @Bindable var drafts: ToolDrafts
     let shortcuts: ShortcutsService
-    @ObservedObject var microphone: MicrophoneService
+    let microphone: MicrophoneService
     let onSettings: () -> Void
 
     @Environment(\.react) private var react
@@ -109,7 +109,7 @@ struct ToolsTabView: View {
 /// Full-size JSON editor. Pretty and Minify: input on the left, live output on the right.
 /// Compare: two inputs, then their differences.
 private struct JSONEditor: View {
-    @ObservedObject var drafts: ToolDrafts
+    @Bindable var drafts: ToolDrafts
     let clipboard: ClipboardService
     let onBack: () -> Void
     @State private var status: String?
@@ -192,13 +192,14 @@ private struct JSONEditor: View {
 }
 
 /// Unsaved text in the Tools tab. Lives on the environment so closing the notch keeps it.
-final class ToolDrafts: ObservableObject {
-    @Published var note = ""
-    @Published var json = ""
+@Observable
+final class ToolDrafts {
+    var note = ""
+    var json = ""
     /// The second text to compare; `json` is the first.
-    @Published var otherJSON = ""
-    @Published var jsonMode = JSONMode.pretty
-    @Published var comparison: JSONComparison?
+    var otherJSON = ""
+    var jsonMode = JSONMode.pretty
+    var comparison: JSONComparison?
 
     enum JSONMode: CaseIterable {
         case pretty, minify, compare

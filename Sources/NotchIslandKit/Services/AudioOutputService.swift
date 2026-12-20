@@ -1,5 +1,6 @@
 import CoreAudio
 import Foundation
+import Observation
 
 struct AudioDevice: Identifiable, Equatable {
     let id: AudioObjectID
@@ -7,16 +8,17 @@ struct AudioDevice: Identifiable, Equatable {
 }
 
 /// Lists audio output devices and switches the default one.
-final class AudioOutputService: ObservableObject {
-    @Published private(set) var devices: [AudioDevice] = []
-    @Published private(set) var currentID: AudioObjectID?
+@Observable
+final class AudioOutputService {
+    private(set) var devices: [AudioDevice] = []
+    private(set) var currentID: AudioObjectID?
 
     private static var devicesAddress = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDevices, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
     private static var defaultOutputAddress = AudioObjectPropertyAddress(
         mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 
-    private lazy var listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.refresh() }
+    @ObservationIgnored private lazy var listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.refresh() }
     private let system = AudioObjectID(kAudioObjectSystemObject)
 
     func start() {

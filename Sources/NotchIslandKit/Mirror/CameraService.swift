@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Observation
 import os
 
 enum CameraAccess: Equatable {
@@ -23,19 +24,20 @@ enum CameraAccess: Equatable {
 /// The camera behind the Mirror tab. It never asks for access on its own: the tab's button
 /// does. The session starts when the tab appears and stops when it goes away, so the green
 /// camera light is on only while the mirror is visible.
-final class CameraService: ObservableObject {
-    @Published private(set) var access = CameraAccess(rawStatus: AVCaptureDevice.authorizationStatus(for: .video).rawValue)
-    @Published private(set) var hasCamera = true
+@Observable
+final class CameraService {
+    private(set) var access = CameraAccess(rawStatus: AVCaptureDevice.authorizationStatus(for: .video).rawValue)
+    private(set) var hasCamera = true
     /// True from the moment the mirror asks for the camera until its session has stopped, so
     /// the camera-in-use notice can tell the mirror from other apps.
-    @Published private(set) var isCapturing = false
+    private(set) var isCapturing = false
 
     let session = AVCaptureSession()
     /// AVCaptureSession start/stop block, so they run here; `configured` is only touched here.
     private let queue = DispatchQueue(label: "dev.notchisland.camera")
-    private var configured = false
-    private var visible = false
-    private var viewers = ViewerCount()
+    @ObservationIgnored private var configured = false
+    @ObservationIgnored private var visible = false
+    @ObservationIgnored private var viewers = ViewerCount()
     private let log = Logger(subsystem: "dev.notchisland.app", category: "camera")
 
     func setVisible(_ visible: Bool) {

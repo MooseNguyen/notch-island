@@ -3,11 +3,11 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
-    @ObservedObject var launchAtLogin: LaunchAtLogin
+    let launchAtLogin: LaunchAtLogin
     let hotKeyAvailable: Bool
     let micHotKeyAvailable: Bool
     let plainTextHotKeyAvailable: Bool
-    @ObservedObject var updates: UpdateService
+    let updates: UpdateService
     let mediaKeys: MediaKeyInterceptor
     @State private var newZone = ""
     @State private var zoneError: String?

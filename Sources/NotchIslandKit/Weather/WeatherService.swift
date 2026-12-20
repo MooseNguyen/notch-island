@@ -1,23 +1,25 @@
 import AppKit
 import CoreLocation
+import Observation
 import os
 
 /// Weather where the Mac is. It only works while the Clock & Weather card is on screen: then
 /// it asks Location Services for a rough position (about 1 km) at most every half hour and
 /// sends it, rounded, to Open-Meteo. macOS asks for Location access the first time the card
 /// shows. Nothing is stored on disk.
-final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegate {
-    @Published private(set) var report: WeatherReport?
-    @Published private(set) var access: LocationAccess
+@Observable
+final class WeatherService: NSObject, CLLocationManagerDelegate {
+    private(set) var report: WeatherReport?
+    private(set) var access: LocationAccess
     /// True when the latest attempt failed; `report` then still holds the last good one.
-    @Published private(set) var lastRefreshFailed = false
+    private(set) var lastRefreshFailed = false
 
     private let manager = CLLocationManager()
     private let session: URLSession
-    private var viewers = ViewerCount()
-    private var timer: Timer?
-    private var loading = false
-    private var lastFailure: Date?
+    @ObservationIgnored private var viewers = ViewerCount()
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var loading = false
+    @ObservationIgnored private var lastFailure: Date?
     private let log = Logger(subsystem: "dev.notchisland.app", category: "weather")
 
     /// How often a visible card checks whether a refresh is due.

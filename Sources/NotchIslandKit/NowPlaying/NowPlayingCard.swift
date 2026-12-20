@@ -4,7 +4,7 @@ import SwiftUI
 /// a menu. Clicking the song opens the Music tab.
 struct NowPlayingCard: View {
     @ObservedObject var nowPlaying: NowPlayingService
-    @ObservedObject var audio: AudioOutputService
+    let audio: AudioOutputService
     let onOpen: () -> Void
 
     var body: some View {
@@ -134,7 +134,7 @@ struct AutomationNotice: View {
 
 /// The sound output device, as a menu.
 struct OutputMenu: View {
-    @ObservedObject var audio: AudioOutputService
+    let audio: AudioOutputService
 
     var body: some View {
         let current = audio.devices.first { $0.id == audio.currentID }

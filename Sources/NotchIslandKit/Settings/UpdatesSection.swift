@@ -3,7 +3,7 @@ import SwiftUI
 /// Version, the automatic-check switch, "Check now" and a download link when a newer
 /// release is out.
 struct UpdatesSection: View {
-    @ObservedObject var updates: UpdateService
+    let updates: UpdateService
     @ObservedObject var settings: AppSettings
 
     var body: some View {

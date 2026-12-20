@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import os
 
 struct TrayItem: Identifiable, Codable, Equatable {
@@ -11,12 +12,13 @@ struct TrayItem: Identifiable, Codable, Equatable {
 }
 
 /// Files parked on the tray. Stores bookmarks so moved files are still found.
-final class TrayStore: ObservableObject {
-    @Published private(set) var items: [TrayItem] = []
+@Observable
+final class TrayStore {
+    private(set) var items: [TrayItem] = []
     /// How many files `undoRemoval` would bring back; 0 when it is too late.
-    @Published private(set) var undoableCount = 0
+    private(set) var undoableCount = 0
     /// The whole tray as it was before the last removal.
-    private lazy var undo = PendingUndo<[TrayItem]> { [weak self] _ in self?.undoableCount = 0 }
+    @ObservationIgnored private lazy var undo = PendingUndo<[TrayItem]> { [weak self] _ in self?.undoableCount = 0 }
 
     private let file: URL
     private let log = Logger(subsystem: "dev.notchisland.app", category: "tray")

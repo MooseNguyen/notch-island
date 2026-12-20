@@ -5,7 +5,7 @@ import SwiftUI
 /// every open, so the camera stays off until you click; it goes off again on a second click
 /// or when the notch closes.
 struct MirrorCard: View {
-    @ObservedObject var camera: CameraService
+    let camera: CameraService
     @State private var isOn = false
 
     var body: some View {

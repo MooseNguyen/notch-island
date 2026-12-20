@@ -1,9 +1,11 @@
 import Combine
 import Foundation
+import Observation
 
 /// Saves the Tools tab's quick note. Lives on the environment, so saving goes on when the notch
 /// closes. The draft is emptied only once the note is saved.
-final class QuickNoteService: ObservableObject {
+@Observable
+final class QuickNoteService {
     typealias Add = (String, @escaping (Result<Void, AutomationProblem>) -> Void) -> Void
 
     enum Status: Equatable {
@@ -11,7 +13,7 @@ final class QuickNoteService: ObservableObject {
         case failed(AutomationProblem)
     }
 
-    @Published private(set) var status = Status.idle
+    private(set) var status = Status.idle
 
     private let drafts: ToolDrafts
     private let add: Add

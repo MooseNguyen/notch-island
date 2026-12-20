@@ -8,7 +8,7 @@ struct ClosedNotchContent: View {
     private let hud: HUDService
     private let agents: AgentService
     @ObservedObject private var nowPlaying: NowPlayingService
-    @ObservedObject private var airDrop: AirDropSender
+    private let airDrop: AirDropSender
 
     init(model: NotchViewModel, environment: AppEnvironment) {
         self.model = model
@@ -16,7 +16,7 @@ struct ClosedNotchContent: View {
         hud = environment.hud
         agents = environment.agents
         _nowPlaying = ObservedObject(wrappedValue: environment.nowPlaying)
-        _airDrop = ObservedObject(wrappedValue: environment.airDrop)
+        airDrop = environment.airDrop
     }
 
     private var wingActivity: LiveActivity? {

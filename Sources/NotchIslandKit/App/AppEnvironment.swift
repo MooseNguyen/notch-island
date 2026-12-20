@@ -1,6 +1,5 @@
 import AppKit
 import Carbon
-import Combine
 
 /// Owns every long-lived service and wires them together. Created once at launch.
 final class AppEnvironment {
@@ -43,7 +42,7 @@ final class AppEnvironment {
     private(set) var plainTextHotKeyAvailable = true
     private var plainTextHotKey: HotKey?
     private var quitObserver: NSObjectProtocol?
-    private var cameraObserver: AnyCancellable?
+    private var cameraObserver: ValueObserver<Bool>?
     private lazy var settingsWindow = SettingsWindowController(
         settings: settings,
         updates: updates,
@@ -118,7 +117,7 @@ final class AppEnvironment {
         downloads.start()
         updates.start()
         deviceUse.start()
-        cameraObserver = camera.$isCapturing.removeDuplicates().sink { [weak self] _ in self?.deviceUse.scheduleRefresh() }
+        cameraObserver = ValueObserver({ [camera] in camera.isCapturing }) { [weak self] _ in self?.deviceUse.scheduleRefresh() }
         busyApps.start()
         batteryAlerts = BatteryAlertService(power: power, bluetooth: bluetooth, settings: settings, activities: activities)
     }

@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 
 /// Where a drag over the open notch lands: the left half keeps files in the Tray, the right
 /// half sends them with AirDrop.
@@ -51,13 +52,14 @@ struct SentAirDrop: Equatable {
     static func == (lhs: SentAirDrop, rhs: SentAirDrop) -> Bool { lhs.id == rhs.id }
 }
 
-final class AirDropSender: NSObject, ObservableObject, NSSharingServiceDelegate {
-    @Published private(set) var sent: SentAirDrop?
+@Observable
+final class AirDropSender: NSObject, NSSharingServiceDelegate {
+    private(set) var sent: SentAirDrop?
 
     private let activities: LiveActivityCenter
     /// Preview of the first file being sent, made while the AirDrop picker is open.
-    private var pendingPreview: NSImage?
-    private var pendingFile: URL?
+    @ObservationIgnored private var pendingPreview: NSImage?
+    @ObservationIgnored private var pendingFile: URL?
     static let sentDisplaySeconds: TimeInterval = 2.4
     static let previewSize = CGSize(width: 64, height: 64)
 

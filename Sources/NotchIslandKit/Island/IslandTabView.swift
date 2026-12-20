@@ -116,7 +116,7 @@ private struct MacCard: View {
 /// Icon, temperature, condition (or when it was last updated) and today's high/low; or what
 /// is missing to show them.
 private struct WeatherLine: View {
-    @ObservedObject var weather: WeatherService
+    let weather: WeatherService
 
     var body: some View {
         Group {
@@ -232,7 +232,7 @@ private struct WorldClockCard: View {
 private struct TodayCard: View {
     @ObservedObject var pomodoro: PomodoroService
     @ObservedObject var clipboard: ClipboardService
-    @ObservedObject var tray: TrayStore
+    let tray: TrayStore
     @ObservedObject var calendar: CalendarService
 
     var body: some View {
@@ -264,7 +264,7 @@ private struct TodayCard: View {
 }
 
 private struct SystemCard: View {
-    @ObservedObject var stats: SystemStats
+    let stats: SystemStats
 
     var body: some View {
         Card {

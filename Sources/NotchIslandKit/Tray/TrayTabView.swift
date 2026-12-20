@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct TrayTabView: View {
-    @ObservedObject var store: TrayStore
+    let store: TrayStore
     let airDrop: AirDropSender
     let clipboard: ClipboardService
     @Environment(\.react) private var react
@@ -60,7 +60,7 @@ struct TrayTabView: View {
 /// Drop files here to AirDrop them without keeping them; click to AirDrop everything in the
 /// Tray. While files are dragged over it, it shows what is about to be sent.
 private struct AirDropBox: View {
-    @ObservedObject var airDrop: AirDropSender
+    let airDrop: AirDropSender
     let trayFiles: [URL]
     @State private var targeted = false
     @State private var hovering = false

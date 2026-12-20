@@ -2,8 +2,8 @@ import SwiftUI
 
 struct ClipboardTabView: View {
     @ObservedObject var service: ClipboardService
-    @ObservedObject var snippets: SnippetStore
-    @ObservedObject var state: ClipboardTabState
+    let snippets: SnippetStore
+    @Bindable var state: ClipboardTabState
     @State private var query = ""
     @State private var copiedID: UUID?
     @Environment(\.react) private var react
