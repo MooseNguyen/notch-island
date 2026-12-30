@@ -14,9 +14,9 @@ enum NotchMetrics {
     /// The volume or brightness strip needs more room than the face, for the moment it shows.
     static let hudBandHeight: CGFloat = 22
     /// Gap between the eyes and the tab bar when open.
-    static let eyeSpacing: CGFloat = 8
-    /// Row of tab icons between the eyes and the tab content.
-    static let tabBarHeight: CGFloat = 30
+    static let eyeSpacing: CGFloat = 4
+    /// Row of tab icons between the eyes and the tab content, with room for the hump on top.
+    static let tabBarHeight: CGFloat = 38
     /// Gap between the tab bar and the tab content.
     static let tabBarSpacing: CGFloat = 12
     /// Inset of tab content from the panel's sides.

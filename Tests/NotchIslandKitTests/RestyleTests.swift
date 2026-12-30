@@ -33,7 +33,7 @@ struct OpenLayoutTests {
     }
 
     @Test func openHeightStacksHeaderEyesTabsAndContent() {
-        let expected: CGFloat = 32 + 15 + 8 + 30 + 12 + 300
+        let expected: CGFloat = 32 + 15 + 4 + 38 + 12 + 300
         #expect(NotchMetrics.openHeight(notchHeight: 32, contentHeight: 300) == expected)
     }
 

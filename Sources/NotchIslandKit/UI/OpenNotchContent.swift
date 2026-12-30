@@ -31,7 +31,7 @@ struct OpenNotchContent: View {
             }
             .frame(height: NotchMetrics.eyeBandHeight)
             Spacer().frame(height: NotchMetrics.eyeSpacing)
-            tabBar
+            TabBar(tabs: settings.enabledTabs, selected: model.selectedTab, onSelect: model.select)
                 .frame(height: NotchMetrics.tabBarHeight)
             Spacer().frame(height: NotchMetrics.tabBarSpacing)
             TabContentView(model: model, environment: environment, onSettings: onSettings)
@@ -126,28 +126,6 @@ struct OpenNotchContent: View {
             }
             .padding(.trailing, 18)
             .frame(maxWidth: .infinity)
-        }
-    }
-
-    private var tabBar: some View {
-        HStack(spacing: 6) {
-            ForEach(settings.enabledTabs) { tab in
-                let selected = tab == model.selectedTab
-                Button {
-                    model.select(tab)
-                } label: {
-                    Image(systemName: tab.symbol)
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(selected ? Theme.accent : Color.clear))
-                        .foregroundStyle(selected ? .white : .white.opacity(0.75))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help(tab.title)
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
         }
     }
 }
