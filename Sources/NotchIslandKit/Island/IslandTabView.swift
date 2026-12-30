@@ -55,6 +55,7 @@ private struct MacCard: View {
                         Text("\(snapshot.percent)%")
                             .font(.system(size: 18, weight: .bold, design: .rounded))
                             .monospacedDigit()
+                            .rollingNumber(Double(snapshot.percent))
                             .foregroundStyle(tint(snapshot))
                     }
                 }

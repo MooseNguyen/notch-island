@@ -57,7 +57,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
     (can be turned off in Settings). An AirDrop box sits on the right: drag files over it to
     see what will be sent, drop them to send them without keeping them (once sent, the box
     and the notch show the file with "Sent" for a moment), or click it to send everything in the Tray; each file
-    also has its own AirDrop button. Files taken out of the Tray can be put back with **Undo**
+    also has its own AirDrop button. The box shows the first files as a pile that fans out under
+    the pointer. Drag a file to another place in the Tray to reorder it; dragged out to an app, it
+    keeps its place. Files taken out of the Tray can be put back with **Undo**
     for 8 seconds. On the other tabs, dragging files over the open notch
     splits it in two: drop on the left to keep them in the Tray, on the right to AirDrop them.
   - Music: what is playing in any app (Music, Spotify, YouTube in a browser, Podcasts…):

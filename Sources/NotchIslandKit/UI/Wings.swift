@@ -84,17 +84,13 @@ struct ActivityWings: View {
                 .foregroundStyle(.orange)
                 .symbolEffect(.bounce, value: activity)
         case .ciPassed:
-            Image(systemName: "checkmark.seal.fill")
-                .foregroundStyle(.green)
-                .symbolEffect(.bounce, value: activity)
+            DrawnCheck(trigger: activity)
         case .agentsWaiting:
             Image(systemName: AgentsWaiting.symbol)
                 .foregroundStyle(.yellow)
                 .symbolEffect(.bounce, value: activity)
         case .agentsDone:
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-                .symbolEffect(.bounce, value: activity)
+            DrawnCheck(trigger: activity)
         case .commandDone:
             Image(systemName: "terminal.fill")
                 .foregroundStyle(.cyan)
@@ -108,9 +104,7 @@ struct ActivityWings: View {
                 Image(systemName: "music.note").foregroundStyle(.pink)
             }
         case .downloaded:
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-                .symbolEffect(.bounce, value: activity)
+            DrawnCheck(trigger: activity)
         case .shared:
             if let artwork {
                 thumbnail(artwork)
@@ -233,7 +227,7 @@ struct ActivityWings: View {
         case .batteryAlert(let alert):
             switch alert {
             case .macFull: Text("Full")
-            case .macLow(let percent), .deviceLow(_, let percent): Text(verbatim: String(percent) + "%").monospacedDigit()
+            case .macLow(let percent), .deviceLow(_, let percent): Text(verbatim: String(percent) + "%").monospacedDigit().rollingNumber(Double(percent))
             }
         case .busyApp(let alert):
             VStack(spacing: 0) {
@@ -260,7 +254,7 @@ struct ActivityWings: View {
                 .lineLimit(1)
                 .fixedSize()
         case .power(_, let percent):
-            Text("\(percent)%").monospacedDigit()
+            Text("\(percent)%").monospacedDigit().rollingNumber(Double(percent))
         case .meeting(_, let startsIn):
             Text(WingFormat.startsIn(startsIn)).monospacedDigit()
         case .pomodoro(_, let remaining, let paused):
@@ -271,6 +265,7 @@ struct ActivityWings: View {
             Text(WingFormat.download(bytes: bytes, fraction: fraction))
                 .font(.system(size: 10, weight: .semibold))
                 .monospacedDigit()
+                .rollingNumber(fraction ?? Double(bytes))
         }
     }
 }

@@ -60,8 +60,10 @@ struct SnippetsView: View {
                         } onEdit: {
                             state.draft = snippet
                         }
+                        .cardTransition()
                     }
                 }
+                .listMotion(ids: store.library.snippets.map(\.id))
             }
             .scrollIndicators(.never)
         }

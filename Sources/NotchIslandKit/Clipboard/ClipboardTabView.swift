@@ -37,8 +37,10 @@ struct ClipboardTabView: View {
                         } onTransformed: {
                             copiedID = item.id
                         }
+                        .cardTransition()
                     }
                 }
+                .listMotion(ids: service.items.map(\.id))
             }
             .scrollIndicators(.never)
         }
