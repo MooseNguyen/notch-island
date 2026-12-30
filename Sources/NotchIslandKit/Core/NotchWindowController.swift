@@ -18,7 +18,6 @@ final class NotchWindowController {
 
     /// Extra room around the open notch for the drop shadow.
     private static let shadowPadding: CGFloat = 24
-    static let earRadius: CGFloat = 8
 
     init(screen: NSScreen, environment: AppEnvironment) {
         self.screen = screen
@@ -73,7 +72,7 @@ final class NotchWindowController {
             menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY
         )
         let panelSize = CGSize(
-            width: NotchMetrics.maxContentSize.width + 2 * (Self.earRadius + Self.shadowPadding),
+            width: NotchMetrics.maxContentSize.width + 2 * (NotchMetrics.openEarRadius + Self.shadowPadding),
             height: NotchMetrics.openHeight(notchHeight: model.notchSize.height, contentHeight: NotchMetrics.maxContentSize.height)
                 + Self.shadowPadding
         )
@@ -82,9 +81,8 @@ final class NotchWindowController {
 
     /// The area, in screen coordinates, that counts as "on the notch".
     private func hotZone() -> CGRect {
-        let size = model.shapeSize(earRadius: Self.earRadius)
         // Grow upward by a point so the very top pixel row still counts.
-        return NotchMetrics.panelFrame(screenFrame: screen.frame, contentSize: size)
+        NotchMetrics.panelFrame(screenFrame: screen.frame, contentSize: model.shapeSize)
             .insetBy(dx: 0, dy: -1)
     }
 

@@ -8,7 +8,7 @@ struct OpenLayoutTests {
     }
 
     @Test func contentNarrowerThanScreen() {
-        #expect(NotchMetrics.contentSize(for: .island, jsonExpanded: false, screenWidth: 900).width == 860)
+        #expect(NotchMetrics.contentSize(for: .island, jsonExpanded: false, screenWidth: 900).width == 840)
     }
 
     @Test func jsonEditorIsLarger() {
@@ -33,7 +33,7 @@ struct OpenLayoutTests {
     }
 
     @Test func openHeightStacksHeaderEyesTabsAndContent() {
-        let expected: CGFloat = 32 + 15 + 8 + 30 + 12 + 300
+        let expected: CGFloat = 32 + 15 + 4 + 38 + 12 + 300
         #expect(NotchMetrics.openHeight(notchHeight: 32, contentHeight: 300) == expected)
     }
 

@@ -7,6 +7,12 @@ struct NotchShape: Shape {
     var bottomRadius: CGFloat
     /// False leaves out the top edge (along the screen edge), for drawing just the visible rim.
     var closed = true
+    /// How far the bottom edge hangs below the shape, like a drop. Not in `animatableData`:
+    /// `SteppedValue` moves it on a spring of its own.
+    var bulge: CGFloat = 0
+
+    /// Widest the bulge gets to each side of the middle; over the whole open notch it would be too shallow to see.
+    static let maxBulgeHalfWidth: CGFloat = 180
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(earRadius, bottomRadius) }
@@ -26,6 +32,18 @@ struct NotchShape: Shape {
         path.addLine(to: CGPoint(x: rect.minX + ear, y: rect.maxY - bottom))
         path.addQuadCurve(to: CGPoint(x: rect.minX + ear + bottom, y: rect.maxY),
                           control: CGPoint(x: rect.minX + ear, y: rect.maxY))
+        if bulge > 0 {
+            let half = min(Self.maxBulgeHalfWidth, rect.width / 2 - ear - bottom)
+            let lowest = CGPoint(x: rect.midX, y: rect.maxY + bulge)
+            // Level at the lowest point and where it meets the edge, so there is no kink.
+            path.addLine(to: CGPoint(x: rect.midX - half, y: rect.maxY))
+            path.addCurve(to: lowest,
+                          control1: CGPoint(x: rect.midX - half / 2, y: rect.maxY),
+                          control2: CGPoint(x: rect.midX - half / 2, y: lowest.y))
+            path.addCurve(to: CGPoint(x: rect.midX + half, y: rect.maxY),
+                          control1: CGPoint(x: rect.midX + half / 2, y: lowest.y),
+                          control2: CGPoint(x: rect.midX + half / 2, y: rect.maxY))
+        }
         path.addLine(to: CGPoint(x: rect.maxX - ear - bottom, y: rect.maxY))
         path.addQuadCurve(to: CGPoint(x: rect.maxX - ear, y: rect.maxY - bottom),
                           control: CGPoint(x: rect.maxX - ear, y: rect.maxY))
@@ -34,5 +52,13 @@ struct NotchShape: Shape {
                           control: CGPoint(x: rect.maxX - ear, y: rect.minY))
         if closed { path.closeSubpath() }
         return path
+    }
+}
+
+enum NotchBulgeCurve {
+    /// None closed (0) or open (1), most halfway, so it turns around with the notch when that is
+    /// interrupted. Flat outside 0...1, where a spring overshoots, instead of denting the edge inward.
+    static func bulge(openness: CGFloat, depth: CGFloat) -> CGFloat {
+        max(0, depth * 4 * openness * (1 - openness))
     }
 }

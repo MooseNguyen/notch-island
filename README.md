@@ -21,6 +21,9 @@ A macOS menu-bar-less app that turns the MacBook notch into a "Dynamic Island" s
   the wings and sessions only show the moment they need you or finish.
   Copying runs a green light around the edge of the notch; a screenshot flashes it and runs
   a blue one (with Reduce Motion on, the edge only lights up).
+  The bottom edge bulges like a drop as the notch opens and closes, and the tab bar swells up
+  around the selected tab, a hump that flows along to the next one (with Reduce Motion on, the
+  edge stays flat and the hump jumps).
 - **Open** (hover, click, two-finger swipe down, or **⌃⌥N**): the tab title and a lock
   (keeps the notch open until you unlock or close it) level with the notch, the eyes, a
   centred tab bar, then the tab. The face smiles for a moment on opening, then answers what

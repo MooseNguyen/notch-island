@@ -47,8 +47,10 @@ final class NotchViewModel {
         NotchMetrics.contentSize(for: selectedTab, jsonExpanded: jsonExpanded, screenWidth: screenWidth)
     }
 
+    var earRadius: CGFloat { isOpen ? NotchMetrics.openEarRadius : NotchMetrics.closedEarRadius }
+
     /// Size of the black notch shape, including the ears that flare into the menu bar.
-    func shapeSize(earRadius: CGFloat) -> CGSize {
+    var shapeSize: CGSize {
         if isOpen {
             return CGSize(
                 width: contentSize.width + 2 * earRadius,
