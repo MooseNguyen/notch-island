@@ -24,4 +24,9 @@ struct NotchMetricsTests {
         #expect(frame.maxY == offset.maxY)
         #expect(frame.size == CGSize(width: 640, height: 200))
     }
+
+    @Test func openNotchWithItsEarsFitsASmallScreen() {
+        let width = NotchMetrics.contentSize(for: .island, jsonExpanded: false, screenWidth: 1000).width
+        #expect(width + 2 * NotchMetrics.openEarRadius < 1000)
+    }
 }

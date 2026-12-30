@@ -4,7 +4,11 @@ import CoreGraphics
 enum NotchMetrics {
     static let fakeNotchWidth: CGFloat = 190
     static let fakeNotchHeight: CGFloat = 32
-    static let screenMargin: CGFloat = 40
+    /// Kept free beside the widest tab, open ears included.
+    static let screenMargin: CGFloat = 60
+    /// How far the top corners flare out along the screen edge.
+    static let closedEarRadius: CGFloat = 8
+    static let openEarRadius: CGFloat = 22
     /// Strip under the notch that holds the eyes; a volume or brightness change takes their place.
     static let eyeBandHeight: CGFloat = 15
     /// The volume or brightness strip needs more room than the face, for the moment it shows.

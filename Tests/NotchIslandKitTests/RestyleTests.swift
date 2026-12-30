@@ -8,7 +8,7 @@ struct OpenLayoutTests {
     }
 
     @Test func contentNarrowerThanScreen() {
-        #expect(NotchMetrics.contentSize(for: .island, jsonExpanded: false, screenWidth: 900).width == 860)
+        #expect(NotchMetrics.contentSize(for: .island, jsonExpanded: false, screenWidth: 900).width == 840)
     }
 
     @Test func jsonEditorIsLarger() {
