@@ -152,6 +152,7 @@ check only when you press **Check Now**.
 ```bash
 scripts/test.sh                 # unit tests (Swift Testing)
 scripts/bundle.sh release       # builds build/NotchIsland.app
+scripts/make-icon.sh            # only after changing the icon (scripts/AppIcon.swift)
 open build/NotchIsland.app
 ```
 
