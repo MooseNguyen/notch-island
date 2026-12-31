@@ -112,6 +112,45 @@ struct TrayUndoTests {
     }
 }
 
+struct TrayOrderTests {
+    private let directory = makeTemporaryDirectory()
+
+    private var savedNames: [String] { TrayStore(storeDirectory: directory).items.map(\.name) }
+
+    private func fourFiles() -> TrayStore {
+        let store = TrayStore(storeDirectory: directory)
+        store.add(["d", "c", "b", "a"].map { makeFile(named: $0, in: directory) })
+        return store
+    }
+
+    @Test func aFileTakesThePlaceOfAnotherInBothDirections() {
+        let store = fourFiles()
+        let files = store.items
+        store.move(files[0].id, to: files[2].id)
+        #expect(store.items.map(\.name) == ["b", "c", "a", "d"])
+        store.move(files[3].id, to: files[1].id)
+        #expect(store.items.map(\.name) == ["d", "b", "c", "a"])
+    }
+
+    @Test func theOrderIsSavedOnlyWhenKept() {
+        let store = fourFiles()
+        store.move(store.items[0].id, to: store.items[3].id)
+        #expect(savedNames == ["a", "b", "c", "d"])
+        store.keepOrder()
+        #expect(savedNames == ["b", "c", "d", "a"])
+    }
+
+    @Test func aCancelledDragKeepsWhatChangedMeanwhile() {
+        let store = fourFiles()
+        let before = store.items
+        store.move(before[0].id, to: before[3].id)
+        store.add([makeFile(named: "new", in: directory)])
+        store.remove(before[1])
+        store.restoreOrder(before.map(\.id))
+        #expect(store.items.map(\.name) == ["new", "a", "c", "d"])
+    }
+}
+
 struct SearchMatchTests {
     @Test func aMatchNearTheStartKeepsTheStart() {
         #expect(SearchMatch.excerpt(of: "Hello world", query: "WORLD") == "Hello world")

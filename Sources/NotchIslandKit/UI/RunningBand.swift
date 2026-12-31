@@ -58,6 +58,7 @@ private struct RunningCount<Icon: View>: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(tint)
                 .monospacedDigit()
+                .rollingNumber(Double(count))
         }
         .accessibilityElement(children: .combine)
     }
@@ -78,6 +79,7 @@ private struct FinishedCount: View {
             Text(verbatim: String(count))
                 .font(.system(size: 10, weight: .semibold))
                 .monospacedDigit()
+                .rollingNumber(Double(count))
         }
         .foregroundStyle(.green)
         .accessibilityElement(children: .ignore)

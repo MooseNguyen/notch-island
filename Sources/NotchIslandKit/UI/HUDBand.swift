@@ -60,6 +60,7 @@ struct LevelStrip: View {
             Text(verbatim: String(percent))
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .monospacedDigit()
+                .rollingNumber(Double(percent))
                 .foregroundStyle(Color(nsColor: tint))
                 // Room for "100", so the bars keep their width.
                 .frame(width: 26, alignment: .trailing)

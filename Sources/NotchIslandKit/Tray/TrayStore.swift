@@ -63,6 +63,26 @@ final class TrayStore {
         save()
     }
 
+    /// Moves a file to the place of another, which makes room. Not saved until `keepOrder`.
+    func move(_ id: UUID, to target: UUID) {
+        guard id != target, let from = items.firstIndex(where: { $0.id == id }),
+              let to = items.firstIndex(where: { $0.id == target }) else { return }
+        var moved = items
+        moved.insert(moved.remove(at: from), at: to)
+        items = moved
+    }
+
+    func keepOrder() {
+        save()
+    }
+
+    /// Takes back moves that weren't kept. Files added since stay on top.
+    func restoreOrder(_ ids: [UUID]) {
+        guard items.map(\.id) != ids else { return }
+        let added = items.filter { !ids.contains($0.id) }
+        items = added + ids.compactMap { id in items.first { $0.id == id } }
+    }
+
     /// Brings back what was removed last, if that was moments ago. Files added since stay on top.
     func undoRemoval() {
         guard let before = undo.take() else { return }

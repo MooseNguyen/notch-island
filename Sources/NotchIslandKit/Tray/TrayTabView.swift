@@ -7,7 +7,15 @@ struct TrayTabView: View {
     let store: TrayStore
     let airDrop: AirDropSender
     let clipboard: ClipboardService
+    @State private var reorder: TrayReorder
     @Environment(\.react) private var react
+
+    init(store: TrayStore, airDrop: AirDropSender, clipboard: ClipboardService) {
+        self.store = store
+        self.airDrop = airDrop
+        self.clipboard = clipboard
+        _reorder = State(initialValue: TrayReorder(store: store))
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -29,14 +37,20 @@ struct TrayTabView: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 112, maximum: 112), spacing: 8)], spacing: 8) {
                         ForEach(store.items) { item in
-                            TrayCard(item: item, clipboard: clipboard, onAirDrop: { airDrop.send([item.url]) }) {
+                            TrayCard(item: item, clipboard: clipboard, reorder: reorder, onAirDrop: { airDrop.send([item.url]) }) {
                                 store.remove(item)
                                 react(.removed)
                             }
+                            .cardTransition()
+                            .overlay { TrayReorderTarget(reorder: reorder, target: item.id) }
+                            .accessibilityAction(named: "Move Earlier") { move(item, by: -1) }
+                            .accessibilityAction(named: "Move Later") { move(item, by: 1) }
                         }
                     }
+                    .listMotion(ids: store.items.map(\.id))
                 }
                 .scrollIndicators(.never)
+                .background { TrayReorderTarget(reorder: reorder) }
                 HStack {
                     Text(store.items.count == 1 ? "1 file" : "\(store.items.count) files")
                         .font(.system(size: 12, weight: .semibold))
@@ -55,10 +69,18 @@ struct TrayTabView: View {
             }
         }
     }
+
+    private func move(_ item: TrayItem, by step: Int) {
+        guard let index = store.items.firstIndex(where: { $0.id == item.id }),
+              store.items.indices.contains(index + step) else { return }
+        store.move(item.id, to: store.items[index + step].id)
+        store.keepOrder()
+    }
 }
 
 /// Drop files here to AirDrop them without keeping them; click to AirDrop everything in the
-/// Tray. While files are dragged over it, it shows what is about to be sent.
+/// Tray. It shows what is about to be sent: the files dragged over it, or a pile of those in the
+/// Tray that fans out under the pointer.
 private struct AirDropBox: View {
     let airDrop: AirDropSender
     let trayFiles: [URL]
@@ -66,6 +88,8 @@ private struct AirDropBox: View {
     @State private var hovering = false
     @State private var dragged: [URL] = []
     @State private var previews: [NSImage] = []
+    @State private var trayPreviews: [NSImage] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let previewSize = CGSize(width: 56, height: 44)
     private static let maxPreviews = 3
@@ -76,9 +100,12 @@ private struct AirDropBox: View {
         } label: {
             VStack(spacing: 8) {
                 if targeted, !previews.isEmpty {
-                    stack
+                    fan(previews, isOpen: true)
+                        .transition(.scale.combined(with: .opacity))
                 } else if !targeted, let sent = airDrop.sent {
                     sentBadge(sent)
+                } else if !targeted, !trayPreviews.isEmpty {
+                    fan(trayPreviews, isOpen: hovering)
                 } else {
                     Image(systemName: "paperplane.fill")
                         .font(.system(size: 24, weight: .semibold))
@@ -116,6 +143,8 @@ private struct AirDropBox: View {
         .animation(.easeOut(duration: 0.15), value: targeted)
         .animation(.easeOut(duration: 0.15), value: previews.count)
         .animation(.spring(duration: 0.3), value: airDrop.sent)
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: hovering)
+        .task(id: trayFiles.prefix(Self.maxPreviews).map(\.path)) { await loadTrayPreviews() }
         .help(trayFiles.isEmpty ? "Drop files to send them with AirDrop" : "Click to send every file in the tray with AirDrop")
         .accessibilityLabel("AirDrop")
         .accessibilityHint(trayFiles.isEmpty ? "Drop files here to send them" : "Sends every file in the tray")
@@ -141,9 +170,7 @@ private struct AirDropBox: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 16))
-                .foregroundStyle(.white, .green)
+            DrawnCheck(trigger: sent, size: 18, tint: .white, fill: .green)
                 .offset(x: 6, y: 6)
         }
         .frame(height: Self.previewSize.height + 8)
@@ -151,22 +178,33 @@ private struct AirDropBox: View {
         .accessibilityHidden(true)
     }
 
-    /// Up to three thumbnails, fanned out.
-    private var stack: some View {
-        ZStack {
-            ForEach(Array(previews.prefix(Self.maxPreviews).enumerated()), id: \.offset) { index, image in
+    /// Up to three thumbnails: a tidy pile, or spread like a hand of cards.
+    private func fan(_ images: [NSImage], isOpen: Bool) -> some View {
+        let shown = Array(images.prefix(Self.maxPreviews).enumerated())
+        return ZStack {
+            ForEach(shown, id: \.offset) { index, image in
+                let place = CGFloat(index) - CGFloat(shown.count - 1) / 2
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: Self.previewSize.width, height: Self.previewSize.height)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.white.opacity(0.6), lineWidth: 1))
-                    .rotationEffect(.degrees(Double(index - min(previews.count, Self.maxPreviews) / 2) * 8))
-                    .offset(x: CGFloat(index) * 6)
+                    .rotationEffect(.degrees(Double(place) * (isOpen ? 10 : 3)))
+                    .offset(x: place * (isOpen ? 24 : 4), y: isOpen ? abs(place) * 4 : 0)
             }
         }
         .frame(height: Self.previewSize.height + 8)
-        .transition(.scale.combined(with: .opacity))
+        .accessibilityHidden(true)
+    }
+
+    private func loadTrayPreviews() async {
+        var images: [NSImage] = []
+        for url in trayFiles.prefix(Self.maxPreviews) {
+            images.append(await TrayPreview.thumbnail(for: url, size: Self.previewSize)
+                ?? NSWorkspace.shared.icon(forFile: url.path))
+        }
+        if !Task.isCancelled { trayPreviews = images }
     }
 
     private func preview(_ urls: [URL]) {
@@ -227,6 +265,7 @@ private struct AirDropBoxDropDelegate: DropDelegate {
 private struct TrayCard: View {
     let item: TrayItem
     let clipboard: ClipboardService
+    let reorder: TrayReorder
     let onAirDrop: () -> Void
     let onRemove: () -> Void
     @State private var hovering = false
@@ -276,7 +315,9 @@ private struct TrayCard: View {
         }
         .onHover { hovering = $0 }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
-        .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
+        // The card itself is under the pointer; its place stays marked until it lands.
+        .opacity(reorder.draggedID == item.id ? 0.35 : 1)
+        .onDrag { reorder.begin(item) } preview: { lifted }
         .task(id: item.path) { thumbnail = await TrayPreview.thumbnail(for: item.url, size: Self.previewSize) }
         .contextMenu {
             if isImage {
@@ -285,7 +326,7 @@ private struct TrayCard: View {
             Button("Send with AirDrop", action: onAirDrop)
             Button("Remove from Tray", action: onRemove)
         }
-        .help("Drag out, or double-click to open")
+        .help("Drag out or to another place, or double-click to open")
         .accessibilityElement(children: .combine)
         .accessibilityLabel(item.name)
         .accessibilityAddTraits(.isButton)
@@ -300,6 +341,18 @@ private struct TrayCard: View {
     private func copyText() {
         guard isImage, grab != .reading else { return }
         TextGrab.copyText(from: item.url, into: clipboard) { grab = $0 }
+    }
+
+    /// What follows the pointer: the card, a little larger and raised.
+    private var lifted: some View {
+        preview
+            .frame(width: Self.previewSize.width, height: Self.previewSize.height)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(white: 0.2)))
+            .scaleEffect(1.06)
+            .shadow(color: .black.opacity(0.5), radius: 8, y: 5)
+            .padding(16)
     }
 
     @ViewBuilder private var preview: some View {

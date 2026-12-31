@@ -38,6 +38,19 @@
 	<string>NotchIsland shows the weather where you are. Your approximate location (about 1 km) is sent to Open-Meteo for the forecast.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>NotchIsland shows the weather where you are. Your approximate location (about 1 km) is sent to Open-Meteo for the forecast.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>dev.notchisland.tray-item</string>
+			<key>UTTypeDescription</key>
+			<string>NotchIsland Tray file</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>NotchIsland shows reminders due today in the Calendar tab.</string>
 </dict>
